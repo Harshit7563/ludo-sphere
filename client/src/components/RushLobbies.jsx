@@ -55,30 +55,9 @@ const LOBBIES = [
   },
 ];
 
-function Pawn({ color, x, y }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <ellipse cx="0" cy="16.5" rx="8.2" ry="2.3" fill="rgba(0,0,0,0.28)" />
-      <path
-        fill={color}
-        d="M0 1.2c3.3 0 5.6 2.2 5.6 5.1 0 1.7-1 3.1-2.4 3.9l2.4 5.2H-5.6l2.4-5.2C-4.6 9.4-5.6 8-5.6 6.3-5.6 3.4-3.3 1.2 0 1.2z"
-      />
-      <rect x="-7" y="15" width="14" height="3" rx="1.4" fill={color} />
-      <ellipse cx="-1.7" cy="5.4" rx="1.8" ry="1.1" fill="rgba(255,255,255,0.7)" />
-    </g>
-  );
-}
-
 function GameIcon({ name }) {
   if (name === 'ludo') {
-    return (
-      <svg viewBox="0 0 64 64" aria-hidden>
-        <Pawn color="#ff1744" x="16" y="6" />
-        <Pawn color="#00c853" x="48" y="6" />
-        <Pawn color="#ffd600" x="16" y="36" />
-        <Pawn color="#2979ff" x="48" y="36" />
-      </svg>
-    );
+    return <img src="/ludo-champion.png" alt="" />;
   }
   if (name === 'flip') {
     return (
@@ -122,18 +101,7 @@ function GameIcon({ name }) {
     );
   }
   if (name === 'aviator') {
-    return (
-      <svg viewBox="0 0 64 64" aria-hidden>
-        <path d="M10 50c6-1 12-4 16-9" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="2.2" strokeLinecap="round" strokeDasharray="0.5 5" />
-        <g transform="translate(32 33) rotate(-18) scale(2.7) translate(-12 -10)">
-          <path
-            fill="#ff5252"
-            d="M12 2.2c.7 0 1.2.6 1.2 1.3v4.2l6.4 4v1.7l-6.4-2V16l1.6 1.2v1.3L12 17.6 10.4 18.5V17.2L12 16v-4.6l-6.4 2V11.7l6.4-4V3.5c0-.7.5-1.3 1.2-1.3z"
-          />
-          <path fill="#fff" d="M11.2 6.2h1.6v3.2h-1.6z" opacity="0.9" />
-        </g>
-      </svg>
-    );
+    return <img src="/aviator-badge.png" alt="" />;
   }
   return (
     <svg viewBox="0 0 64 64" aria-hidden>

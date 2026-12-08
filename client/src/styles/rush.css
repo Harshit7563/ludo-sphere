@@ -1183,9 +1183,27 @@ button.socket-status {
   background: rgba(8, 6, 18, 0.42);
 }
 
-.rush-lobby-grid--games .rush-lobby-icon svg {
+.rush-lobby-grid--games .rush-lobby-icon svg,
+.rush-lobby-grid--games .rush-lobby-icon img {
   width: 40px;
   height: 40px;
+  object-fit: contain;
+}
+
+.rush-lobby-grid--games .rush-lobby-icon-ludo,
+.rush-lobby-grid--games .rush-lobby-icon-aviator {
+  width: 64px;
+  height: 64px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.rush-lobby-grid--games .rush-lobby-icon-ludo img,
+.rush-lobby-grid--games .rush-lobby-icon-aviator img {
+  width: 64px;
+  height: 64px;
 }
 
 .rush-lobby-grid--games .rush-lobby-play {
