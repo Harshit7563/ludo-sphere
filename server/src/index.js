@@ -9,6 +9,8 @@ import { fileURLToPath } from 'url';
 import { socketAuth } from './middleware/auth.js';
 import { setupSocketHandlers, initBotUser } from './socket/handlers.js';
 import { startHeadTailRoundClock } from './headTail/roundClock.js';
+import { startColorRoundClock } from './color/roundClock.js';
+import { startAviatorRoundClock } from './aviator/roundClock.js';
 
 import authRoutes from './routes/auth.js';
 import walletRoutes from './routes/wallet.js';
@@ -20,6 +22,9 @@ import rewardsRoutes from './routes/rewards.js';
 import kycRoutes from './routes/kyc.js';
 import adminRoutes from './routes/admin.js';
 import headTailRoutes from './routes/headTail.js';
+import colorRoutes from './routes/color.js';
+import aviatorRoutes from './routes/aviator.js';
+import callbreakRoutes from './routes/callbreak.js';
 import appConfigRoutes from './routes/appConfig.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -116,10 +121,19 @@ app.use('/api/rewards', rewardsRoutes);
 app.use('/api/kyc', kycRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/head-tail', headTailRoutes);
+app.use('/api/color', colorRoutes);
+app.use('/api/aviator', aviatorRoutes);
+app.use('/api/callbreak', callbreakRoutes);
 
 // Serve React build in production
 const clientDist = path.join(__dirname, '../../client/dist');
-app.use(express.static(clientDist));
+app.use(express.static(clientDist, {
+  setHeaders(res, filePath) {
+    if (filePath.endsWith(`${path.sep}index.html`)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
 app.get('*', (req, res) => {
   if (req.path.startsWith('/api')) return res.status(404).json({ error: 'Not found' });
   res.sendFile(path.join(clientDist, 'index.html'), (err) => {
@@ -130,6 +144,8 @@ app.get('*', (req, res) => {
 io.use(socketAuth);
 setupSocketHandlers(io);
 startHeadTailRoundClock(io);
+startColorRoundClock(io);
+startAviatorRoundClock(io); // shared crash rounds
 
 const PORT = process.env.PORT || 4001;
 const HOST = process.env.HOST || '0.0.0.0';

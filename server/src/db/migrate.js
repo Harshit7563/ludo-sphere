@@ -225,6 +225,66 @@ CREATE TABLE IF NOT EXISTS head_tail_rounds (
 );
 
 CREATE INDEX IF NOT EXISTS idx_head_tail_user ON head_tail_rounds(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS callbreak_matches (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id),
+  status VARCHAR(20) NOT NULL CHECK (status IN ('active', 'finished')),
+  bet_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  payout DECIMAL(12, 2) DEFAULT 0,
+  won BOOLEAN,
+  state JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_callbreak_one_active
+  ON callbreak_matches(user_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_callbreak_user ON callbreak_matches(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS color_rounds (
+  round_id BIGINT PRIMARY KEY,
+  number SMALLINT NOT NULL CHECK (number BETWEEN 0 AND 9),
+  settled_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS color_bets (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES users(id),
+  round_id BIGINT NOT NULL,
+  bet_type VARCHAR(10) NOT NULL CHECK (bet_type IN ('color', 'number', 'size')),
+  bet_value VARCHAR(10) NOT NULL,
+  amount DECIMAL(12, 2) NOT NULL,
+  won BOOLEAN,
+  payout DECIMAL(12, 2) DEFAULT 0,
+  balance_after DECIMAL(12, 2),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_color_one_bet ON color_bets(user_id, round_id);
+CREATE INDEX IF NOT EXISTS idx_color_bets_open ON color_bets(round_id) WHERE won IS NULL;
+
+CREATE TABLE IF NOT EXISTS aviator_rounds (
+  round_id BIGINT PRIMARY KEY,
+  crash_point DECIMAL(12, 2) NOT NULL,
+  crashed_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS aviator_bets (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES users(id),
+  round_id BIGINT NOT NULL,
+  slot SMALLINT NOT NULL CHECK (slot IN (0, 1)),
+  amount DECIMAL(12, 2) NOT NULL,
+  auto_cashout DECIMAL(12, 2),
+  cashed_at DECIMAL(12, 2),
+  payout DECIMAL(12, 2) DEFAULT 0,
+  won BOOLEAN,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_aviator_one_slot ON aviator_bets(user_id, round_id, slot);
+CREATE INDEX IF NOT EXISTS idx_aviator_bets_round ON aviator_bets(round_id);
 `;
 
 async function migrate() {

@@ -17,6 +17,8 @@ import {
 } from '../game/indianNames.js';
 import { winnerPrizeAmount } from '../utils/matchPrize.js';
 import { emitRoundStateToSocket } from '../headTail/roundClock.js';
+import { emitColorStateToSocket } from '../color/roundClock.js';
+import { emitAviatorStateToSocket } from '../aviator/roundClock.js';
 
 export { initBotUser };
 
@@ -146,9 +148,19 @@ export function setupSocketHandlers(io) {
 
     socket.emit('socket:ready', { userId, ok: true });
     emitRoundStateToSocket(socket);
+    emitColorStateToSocket(socket);
+    emitAviatorStateToSocket(socket);
 
     socket.on('headtail:sync', () => {
       emitRoundStateToSocket(socket);
+    });
+
+    socket.on('color:sync', () => {
+      emitColorStateToSocket(socket);
+    });
+
+    socket.on('aviator:sync', () => {
+      emitAviatorStateToSocket(socket);
     });
 
     socket.on('matchmaking:join', ({ mode = '4p', entryFee = 0 }) => {

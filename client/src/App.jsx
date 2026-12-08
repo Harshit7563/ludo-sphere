@@ -22,6 +22,9 @@ import GameBoard from './pages/GameBoard';
 import Transactions from './pages/Transactions';
 import Kyc from './pages/Kyc';
 import HeadTail from './pages/HeadTail';
+import CallBreak from './pages/CallBreak';
+import Color from './pages/Color';
+import Aviator from './pages/Aviator';
 
 import ProtectedRoute from './layouts/ProtectedRoute';
 import UserLayout from './layouts/UserLayout';
@@ -73,6 +76,9 @@ function AppRoutes() {
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/kyc" element={<Kyc />} />
           <Route path="/head-tail" element={<HeadTail />} />
+          <Route path="/call-break" element={<CallBreak />} />
+          <Route path="/color" element={<Color />} />
+          <Route path="/aviator" element={<Aviator />} />
           <Route path="/game/:roomCode" element={<GameBoard />} />
         </Route>
       </Route>

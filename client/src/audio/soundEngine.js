@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'ludo_sound_enabled';
 
-/** @typedef {'diceRoll'|'diceLand'|'tokenHop'|'capture'|'turnMine'|'turnOther'|'gameStart'|'win'|'lose'|'ready'|'uiTap'|'chat'|'emoji'} SoundId */
+/** @typedef {'diceRoll'|'diceLand'|'tokenHop'|'capture'|'turnMine'|'turnOther'|'gameStart'|'win'|'lose'|'ready'|'uiTap'|'chat'|'emoji'|'aviatorBet'|'aviatorCash'|'aviatorCrash'|'aviatorOpen'} SoundId */
 
 class SoundEngine {
   constructor() {
@@ -10,6 +10,7 @@ class SoundEngine {
     this.compressor = null;
     this.reverbSend = null;
     this.unlocked = false;
+    this.flight = null;
   }
 
   isEnabled() {
@@ -144,6 +145,86 @@ class SoundEngine {
     src.start(start);
     src.stop(start + dur + 0.02);
     return [gain];
+  }
+
+  startAviatorFlight() {
+    this.stopAviatorFlight();
+    if (!this.enabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc.frequency.value = 72;
+    osc2.frequency.value = 144;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    const gain = ctx.createGain();
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.04, t + 0.28);
+    const len = ctx.sampleRate;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) data[i] = Math.random() * 2 - 1;
+    const wind = ctx.createBufferSource();
+    wind.buffer = buf;
+    wind.loop = true;
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 700;
+    windFilter.Q.value = 0.6;
+    const windGain = ctx.createGain();
+    windGain.gain.value = 0.55;
+    osc.connect(filter);
+    osc2.connect(filter);
+    filter.connect(gain);
+    wind.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(gain);
+    gain.connect(this.compressor);
+    osc.start();
+    osc2.start();
+    wind.start();
+    this.flight = { osc, osc2, filter, gain, wind, windFilter };
+    this.setAviatorFlight(1);
+  }
+
+  setAviatorFlight(multiplier) {
+    if (!this.flight || !this.ctx) return;
+    if (!this.enabled) {
+      this.stopAviatorFlight();
+      return;
+    }
+    const m = Math.max(1, Number(multiplier) || 1);
+    const freq = 70 * Math.pow(m, 0.4);
+    const t = this.ctx.currentTime;
+    this.flight.osc.frequency.setTargetAtTime(freq, t, 0.06);
+    this.flight.osc2.frequency.setTargetAtTime(freq * 2, t, 0.06);
+    this.flight.filter.frequency.setTargetAtTime(Math.min(2400, 360 + m * 70), t, 0.08);
+    this.flight.windFilter.frequency.setTargetAtTime(Math.min(3200, 600 + m * 80), t, 0.08);
+    this.flight.gain.gain.setTargetAtTime(Math.min(0.075, 0.032 + Math.log(m) * 0.014), t, 0.08);
+  }
+
+  stopAviatorFlight() {
+    const flight = this.flight;
+    if (!flight || !this.ctx) {
+      this.flight = null;
+      return;
+    }
+    this.flight = null;
+    const t = this.ctx.currentTime;
+    flight.gain.gain.cancelScheduledValues(t);
+    flight.gain.gain.setTargetAtTime(0.0001, t, 0.04);
+    try {
+      flight.osc.stop(t + 0.18);
+      flight.osc2.stop(t + 0.18);
+      flight.wind.stop(t + 0.18);
+    } catch {
+      /* already stopped */
+    }
   }
 
   /** @param {SoundId} id */
@@ -312,6 +393,55 @@ class SoundEngine {
           [
             ...this.tone(700, t0, 0.06, { volume: 0.06 * vol, type: 'triangle' }),
             ...this.tone(1050, t0 + 0.04, 0.07, { volume: 0.05 * vol, type: 'sine' }),
+          ],
+          t0,
+        );
+        break;
+
+      case 'aviatorBet':
+        this.connectOut(
+          [
+            ...this.tone(220, t0, 0.07, { volume: 0.1 * vol, type: 'square', attack: 0.002 }),
+            ...this.tone(440, t0 + 0.02, 0.09, { volume: 0.07 * vol, type: 'triangle' }),
+            ...this.noise(t0, 0.04, { volume: 0.04 * vol, filterFreq: 1400, type: 'lowpass' }),
+          ],
+          t0,
+          0.9,
+          0.1,
+        );
+        break;
+
+      case 'aviatorCash':
+        this.connectOut(
+          [
+            ...this.tone(880, t0, 0.12, { volume: 0.1 * vol, type: 'sine' }),
+            ...this.tone(1320, t0 + 0.06, 0.16, { volume: 0.08 * vol, type: 'triangle' }),
+            ...this.tone(1760, t0 + 0.12, 0.18, { volume: 0.05 * vol, type: 'sine' }),
+          ],
+          t0,
+          0.84,
+          0.16,
+        );
+        break;
+
+      case 'aviatorCrash':
+        this.connectOut(
+          [
+            ...this.noise(t0, 0.28, { volume: 0.16 * vol, filterFreq: 320, type: 'lowpass' }),
+            ...this.tone(180, t0, 0.22, { volume: 0.12 * vol, type: 'sawtooth', attack: 0.002 }),
+            ...this.tone(90, t0 + 0.08, 0.34, { volume: 0.08 * vol, type: 'sine' }),
+          ],
+          t0,
+          0.8,
+          0.2,
+        );
+        break;
+
+      case 'aviatorOpen':
+        this.connectOut(
+          [
+            ...this.tone(523.25, t0, 0.1, { volume: 0.06 * vol, type: 'sine' }),
+            ...this.tone(784, t0 + 0.08, 0.14, { volume: 0.05 * vol, type: 'triangle' }),
           ],
           t0,
         );

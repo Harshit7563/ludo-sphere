@@ -1,7 +1,16 @@
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import LudoSphereLogo from './LudoSphereLogo';
 
 export default function Splash({ onFinish }) {
+  const finishRef = useRef(onFinish);
+  finishRef.current = onFinish;
+
+  useEffect(() => {
+    const timer = setTimeout(() => finishRef.current(), 2200);
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
     <div className="splash-screen rush-splash">
       <div className="rush-bg-effects">

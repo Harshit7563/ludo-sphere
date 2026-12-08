@@ -1171,9 +1171,34 @@ button.socket-status {
   animation: rush-shine 4s infinite;
 }
 
+.rush-lobby-grid--games .rush-lobby-card:last-child {
+  grid-column: 1 / -1;
+}
+
+.rush-lobby-grid--games .rush-lobby-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  transform: none;
+  background: rgba(8, 6, 18, 0.42);
+}
+
+.rush-lobby-grid--games .rush-lobby-icon svg {
+  width: 40px;
+  height: 40px;
+}
+
+.rush-lobby-grid--games .rush-lobby-play {
+  position: static;
+}
+
 .rush-lobby-cyan {
   background: linear-gradient(160deg, #00838f 0%, #004d57 100%);
   box-shadow: 0 5px 0 #003640, 0 10px 24px rgba(0, 229, 255, 0.2);
+}
+.rush-lobby-crimson {
+  background: linear-gradient(160deg, #c62828 0%, #6a1230 100%);
+  box-shadow: 0 5px 0 #4a0d24, 0 10px 24px rgba(198, 40, 40, 0.28);
 }
 .rush-lobby-orange {
   background: linear-gradient(160deg, #ff6d00 0%, #e65100 50%, #bf360c 100%);
@@ -1305,6 +1330,60 @@ button.socket-status {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 4px 14px rgba(255, 193, 7, 0.3);
+}
+
+.rush-lobby-icon-ludo {
+  background: linear-gradient(145deg, rgba(255, 224, 130, 0.5), rgba(230, 81, 0, 0.45));
+  border-color: rgba(255, 213, 79, 0.5);
+}
+
+.rush-lobby-icon-flip {
+  background: linear-gradient(145deg, rgba(255, 241, 118, 0.55), rgba(255, 143, 0, 0.45));
+  border-color: rgba(255, 213, 79, 0.55);
+}
+
+.rush-lobby-icon-color {
+  background: linear-gradient(145deg, rgba(206, 147, 216, 0.5), rgba(74, 20, 140, 0.5));
+  border-color: rgba(206, 147, 216, 0.45);
+}
+
+.rush-lobby-icon-aviator {
+  background: linear-gradient(145deg, rgba(128, 222, 234, 0.5), rgba(0, 96, 100, 0.5));
+  border-color: rgba(128, 222, 234, 0.45);
+}
+
+.rush-lobby-icon-cards {
+  background: linear-gradient(145deg, rgba(239, 154, 154, 0.45), rgba(136, 14, 79, 0.55));
+  border-color: rgba(239, 154, 154, 0.4);
+}
+
+.soon-card {
+  margin: 8px 4px 0;
+  padding: 22px 18px;
+  border-radius: 18px;
+  color: #fff;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.soon-card h2 {
+  margin: 4px 0 8px;
+  font-family: 'Poppins', var(--font-display);
+  font-size: 28px;
+}
+
+.soon-card p {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.45;
+  opacity: 0.88;
+}
+
+.soon-kicker {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd54f;
 }
 .rush-lobby-fee {
   background: rgba(0, 0, 0, 0.35);
