@@ -26,32 +26,31 @@ function chipClass(value) {
 const PHASE_RANK = { betting: 0, flying: 1, crashed: 2 };
 
 function flightCurve(multiplier) {
-  const top = Math.max(Number(multiplier) || 1, 1);
-  if (top < 1.08) {
-    const line = 'M42 168 L116 152';
-    return { line, fill: `${line} L116 200 L42 200 Z`, last: [116, 152], angle: -12 };
-  }
-  const yMax = Math.max(top * 1.15, 2.4);
-  const xMax = Math.max(top * 1.15, 3.2);
-  const steps = 80;
+  const m = Math.max(Number(multiplier) || 1, 1);
+  const w = 360;
+  const h = 200;
+  const yMax = Math.max(m * 1.2, 1.58);
+  const xMax = Math.max(m * 1.06, 1.4);
+  const steps = 72;
   const pts = [];
   for (let i = 0; i <= steps; i += 1) {
-    const m = 1 + (top - 1) * (i / steps);
-    const xT = Math.log(Math.max(m, 1.0001)) / Math.log(xMax);
-    const yT = (m - 1) / Math.max(0.05, yMax - 1);
-    const xEase = Math.pow(Math.min(1, Math.max(0, xT)), 0.52);
-    const yEase = Math.pow(Math.min(1, Math.max(0, yT)), 0.62);
-    pts.push([18 + xEase * 250, 180 - yEase * 128]);
+    const cm = 1 + (m - 1) * (i / steps);
+    const xn = Math.pow(Math.min(1, Math.max(0, (cm - 1) / (xMax - 1))), 0.5);
+    const yn = Math.pow(Math.min(1, Math.max(0, (cm - 1) / (yMax - 1))), 0.58);
+    pts.push([10 + xn * (w - 124), (h - 10) - yn * (h * 0.62)]);
   }
   const line = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(' ');
   const last = pts[pts.length - 1];
-  const prev = pts[Math.max(0, pts.length - 8)];
-  const angle = ((Math.atan2(last[1] - prev[1], last[0] - prev[0]) * 180) / Math.PI) * 0.72;
+  const prev = pts[Math.max(0, pts.length - 5)];
+  const dx = last[0] - prev[0];
+  const dy = last[1] - prev[1];
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  if (!Number.isFinite(angle) || Math.hypot(dx, dy) < 8) angle = -18;
   return {
     line,
-    fill: `${line} L${last[0].toFixed(2)} 200 L0 200 Z`,
+    fill: `${line} L${last[0].toFixed(2)} ${h} L0 ${h} Z`,
     last,
-    angle: Number.isFinite(angle) ? angle : -18,
+    angle,
   };
 }
 
@@ -65,6 +64,8 @@ function FlightGraph({ roundRef, offsetRef, raysRef }) {
     let frame = 0;
     let spin = 0;
     let last = performance.now();
+    let crashStamp = 0;
+    let crashRound = 0;
     const draw = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
@@ -80,31 +81,52 @@ function FlightGraph({ roundRef, offsetRef, raysRef }) {
         crashed = true;
         multiplier = Number(current.crashPoint || current.multiplier || 1);
       }
-      if (flying) {
-        const rate = Math.min(280, 32 + (multiplier - 1) * 26);
-        spin = (spin + rate * dt) % 360;
-      }
+      const rate = flying ? Math.min(160, 42 + (multiplier - 1) * 6) : 36;
+      spin = (spin + rate * dt) % 360;
       const rays = raysRef.current;
       if (rays) rays.style.transform = `translate(-50%, -50%) rotate(${spin.toFixed(2)}deg)`;
       const curve = flightCurve(multiplier);
-      const graphOn = crashed ? 'hidden' : 'visible';
+      const roundId = current?.roundId || 0;
+      if (crashed) {
+        if (crashRound !== roundId) {
+          crashRound = roundId;
+          crashStamp = now;
+        }
+      } else {
+        crashStamp = 0;
+      }
+      const crashT = crashed && crashStamp ? Math.min(1, (now - crashStamp) / 420) : 0;
+      const showGraph = flying || (crashed && crashT < 1);
+      const graphOn = showGraph ? 'visible' : 'hidden';
       lineRef.current?.setAttribute('d', curve.line);
       fillRef.current?.setAttribute('d', curve.fill);
       lineRef.current?.setAttribute('visibility', graphOn);
       fillRef.current?.setAttribute('visibility', graphOn);
+      const fade = crashed ? String(1 - crashT) : '1';
+      if (lineRef.current) lineRef.current.style.opacity = fade;
+      if (fillRef.current) fillRef.current.style.opacity = fade;
       const plane = planeRef.current;
       if (plane) {
-        const scale = multiplier > 20 ? 0.95 : 1.08;
-        const x = Math.min(318, Math.max(34, curve.last[0]));
-        const y = Math.min(172, curve.last[1]);
-        plane.setAttribute('visibility', graphOn);
+        let x = 28;
+        let y = 174;
+        let angle = -18;
+        if (flying || crashed) {
+          const rad = (curve.angle * Math.PI) / 180;
+          const fly = crashT * crashT * 260;
+          x = curve.last[0] + Math.cos(rad) * fly;
+          y = curve.last[1] + Math.sin(rad) * fly;
+          angle = curve.angle;
+        }
+        plane.setAttribute('visibility', crashed && crashT >= 1 ? 'hidden' : 'visible');
+        plane.style.opacity = fade;
         plane.setAttribute(
           'transform',
-          `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${curve.angle.toFixed(2)}) scale(${scale})`,
+          `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${angle.toFixed(2)})`,
         );
       }
-      if (flying && propRef.current) {
-        propRef.current.setAttribute('transform', `rotate(${(now * 1.4) % 360} 26 -7)`);
+      if (propRef.current) {
+        const turn = flying || crashed ? (now * 0.9) % 360 : 18;
+        propRef.current.setAttribute('transform', `translate(22 -2) rotate(${turn.toFixed(2)})`);
       }
       frame = requestAnimationFrame(draw);
     };
@@ -115,17 +137,23 @@ function FlightGraph({ roundRef, offsetRef, raysRef }) {
   return (
     <>
       <svg className="av-svg" viewBox="0 0 360 200" aria-hidden>
-        <path ref={fillRef} className="av-fill" />
+        <defs>
+          <linearGradient id="avFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#c41222" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#3d0610" stopOpacity="0.9" />
+          </linearGradient>
+        </defs>
+        <path ref={fillRef} fill="url(#avFill)" />
         <path ref={lineRef} className="av-line" />
       </svg>
       <svg className="av-svg av-svg-plane" viewBox="0 0 360 200" aria-hidden>
         <g ref={planeRef} className="av-plane">
           <image
-            href="/aviator-plane.png?v=4"
-            x="-98"
-            y="-56"
-            width="136"
-            height="78"
+            href="/aviator-flight-plane.png?v=2"
+            x="-16"
+            y="-31"
+            width="112"
+            height="56"
           />
         </g>
       </svg>
@@ -152,6 +180,10 @@ export default function Aviator() {
   const [queued, setQueued] = useState([false, false]);
   const [busy, setBusy] = useState([false, false]);
   const [error, setError] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [exitAsk, setExitAsk] = useState(false);
+  const [soundOn, setSoundOn] = useState(() => soundEngine.isEnabled());
+  const allowLeave = useRef(false);
   const panelsRef = useRef(panels);
   const roundRef = useRef(null);
   const offsetRef = useRef(0);
@@ -159,6 +191,33 @@ export default function Aviator() {
   const histRef = useRef(null);
   const raysRef = useRef(null);
   panelsRef.current = panels;
+
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 768px)');
+    if (!narrow.matches) return undefined;
+    window.history.pushState({ aviatorStay: 1 }, '');
+    const onPop = () => {
+      if (allowLeave.current) return;
+      setExitAsk(false);
+      setMenuOpen(false);
+      window.history.pushState({ aviatorStay: 1 }, '');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const toggleAviatorSound = () => {
+    const next = soundEngine.toggle();
+    setSoundOn(next);
+    if (!next) soundEngine.stopAviatorFlight();
+    else if (roundRef.current?.phase === 'flying') soundEngine.startAviatorFlight();
+  };
+
+  const leaveGame = () => {
+    allowLeave.current = true;
+    soundEngine.stopAviatorFlight();
+    navigate('/home');
+  };
 
   const apply = useCallback((data) => {
     if (!data) return;
@@ -413,10 +472,44 @@ export default function Aviator() {
         <button type="button" className="av-balance" onClick={() => navigate('/wallet')}>
           {money(game?.balance)} <small>INR</small>
         </button>
-        <button type="button" className="av-menu" onClick={() => navigate('/home')} aria-label="Menu">
+        <button
+          type="button"
+          className="av-menu"
+          aria-label="Menu"
+          aria-expanded={menuOpen}
+          onClick={() => {
+            setExitAsk(false);
+            setMenuOpen((open) => !open);
+          }}
+        >
           <i /><i /><i />
         </button>
       </header>
+      {menuOpen && (
+        <div className="av-sheet" role="menu">
+          <button type="button" className="av-sheet-btn" onClick={toggleAviatorSound}>
+            {soundOn ? 'Sound On' : 'Sound Off'}
+          </button>
+          <button
+            type="button"
+            className="av-sheet-btn av-sheet-exit"
+            onClick={() => setExitAsk(true)}
+          >
+            Exit Game
+          </button>
+        </div>
+      )}
+      {exitAsk && (
+        <div className="av-exit" role="dialog" aria-modal="true" aria-label="Confirm Exit?">
+          <div className="av-exit-card">
+            <strong>Confirm Exit?</strong>
+            <div>
+              <button type="button" onClick={() => setExitAsk(false)}>Stay</button>
+              <button type="button" className="is-leave" onClick={leaveGame}>Exit</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="av-history" ref={histRef} aria-label="Recent multipliers">
         {history.map((value, index) => (
@@ -441,7 +534,7 @@ export default function Aviator() {
           <div className="av-rays" ref={raysRef} />
         </div>
         <FlightGraph roundRef={roundRef} offsetRef={offsetRef} raysRef={raysRef} />
-        <div className={`av-mult${crashed ? ' is-crash' : ''}`}>
+        <div className={`av-mult${crashed ? ' is-crash' : ''}${phase === 'betting' ? ' is-wait' : ''}`}>
           {crashed && <em>FLEW AWAY!</em>}
           <strong>{Number(shown || 1).toFixed(2)}x</strong>
         </div>
@@ -491,7 +584,7 @@ export default function Aviator() {
                     checked={panel.autoBet}
                     onChange={() => setPanels((prev) => prev.map((item, index) => (index === slot ? { ...item, autoBet: !item.autoBet } : item)))}
                   />
-                  Auto bet
+                  <span>Auto bet</span>
                 </label>
                 <label>
                   <input
@@ -499,7 +592,7 @@ export default function Aviator() {
                     checked={panel.autoOn}
                     onChange={() => setPanels((prev) => prev.map((item, index) => (index === slot ? { ...item, autoOn: !item.autoOn } : item)))}
                   />
-                  Auto cash out
+                  <span>Cash out</span>
                   <input
                     type="number"
                     min="1.1"
@@ -541,6 +634,7 @@ export default function Aviator() {
       </div>
       {error && <p className="av-error">{error}</p>}
 
+      <section className="av-board">
       <div className="av-tabs" role="tablist">
         {[
           ['bets', 'All Bets'],
@@ -569,15 +663,13 @@ export default function Aviator() {
             </div>
           </div>
         )}
+        <div className="av-cols">
+          <span>Player</span>
+          <span>Bet INR</span>
+          <span>X</span>
+          <span>Win INR</span>
+        </div>
         {rows.length === 0 && <p className="av-empty">No bets yet</p>}
-        {rows.length > 0 && (
-          <div className="av-cols">
-            <span>Player</span>
-            <span>Bet INR</span>
-            <span>X</span>
-            <span>Win INR</span>
-          </div>
-        )}
         {rows.map((bet) => (
           <div className="av-row" key={bet.id}>
             <Avatar user={bet} />
@@ -589,6 +681,7 @@ export default function Aviator() {
             <span className="av-win">{bet.won ? money(bet.payout) : '—'}</span>
           </div>
         ))}
+      </section>
       </section>
     </div>
   );
