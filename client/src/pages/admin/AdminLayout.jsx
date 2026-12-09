@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { ADMIN_GAMES } from './gameCatalog';
 import '../../styles/admin.css';
 
 const links = [
   { to: '/admin', label: 'Dashboard', icon: '📊', end: true },
+  { to: '/admin/games', label: 'Games', icon: '🕹️', games: true },
   { to: '/admin/users', label: 'Users', icon: '👥' },
   { to: '/admin/wallets', label: 'Wallets', icon: '💰' },
   { to: '/admin/matches', label: 'Matches', icon: '🎲' },
@@ -18,7 +20,9 @@ const links = [
 export default function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const gamesOpen = pathname.startsWith('/admin/games');
 
   const closeMenu = () => setMenuOpen(false);
 
@@ -37,16 +41,32 @@ export default function AdminLayout() {
         </div>
         <nav className="admin-nav" aria-label="Admin navigation">
           {links.map((l) => (
-            <NavLink
-              key={l.to}
-              to={l.to}
-              end={l.end}
-              className={({ isActive }) => `admin-nav-link${isActive ? ' active' : ''}`}
-              onClick={closeMenu}
-            >
-              <span aria-hidden>{l.icon}</span>
-              {l.label}
-            </NavLink>
+            <div key={l.to}>
+              <NavLink
+                to={l.to}
+                end={l.end}
+                className={({ isActive }) => `admin-nav-link${isActive ? ' active' : ''}`}
+                onClick={closeMenu}
+              >
+                <span aria-hidden>{l.icon}</span>
+                {l.label}
+              </NavLink>
+              {l.games && gamesOpen && (
+                <div className="admin-subnav" aria-label="Games">
+                  {ADMIN_GAMES.map((game) => (
+                    <NavLink
+                      key={game.id}
+                      to={`/admin/games/${game.id}`}
+                      className={({ isActive }) => `admin-subnav-link${isActive ? ' active' : ''}`}
+                      onClick={closeMenu}
+                    >
+                      <span aria-hidden>{game.icon}</span>
+                      {game.name}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
           ))}
         </nav>
         <div className="admin-sidebar-footer">

@@ -1,0 +1,7 @@
+export const ADMIN_GAMES = [
+  { id: 'ludo', name: 'Ludo', icon: '🎲' },
+  { id: 'head-tail', name: 'Head & Tail', icon: '🪙' },
+  { id: 'color', name: 'Color', icon: '🎨' },
+  { id: 'aviator', name: 'Aviator', icon: '✈️' },
+  { id: 'call-break', name: 'Call Break', icon: '🃏' },
+];

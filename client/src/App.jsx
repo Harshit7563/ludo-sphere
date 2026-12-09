@@ -39,6 +39,7 @@ import AdminTransactions from './pages/admin/AdminTransactions';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminReferrals from './pages/admin/AdminReferrals';
 import AdminFraud from './pages/admin/AdminFraud';
+import AdminGames from './pages/admin/AdminGames.jsx';
 
 function AdminRoute({ children }) {
   const { user, loading } = useAuth();
@@ -85,6 +86,8 @@ function AppRoutes() {
 
       <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
         <Route index element={<AdminDashboard />} />
+        <Route path="games" element={<AdminGames />} />
+        <Route path="games/:gameId" element={<AdminGames />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="wallets" element={<AdminWallets />} />
         <Route path="matches" element={<AdminMatches />} />

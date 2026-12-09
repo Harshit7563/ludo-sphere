@@ -524,4 +524,264 @@ router.put('/fraud/:id/resolve', async (req, res) => {
   }
 });
 
+const ADMIN_GAMES = [
+  { id: 'ludo', name: 'Ludo', blurb: '1v1 and 2v2 matches', unit: 'matches' },
+  { id: 'head-tail', name: 'Head & Tail', blurb: 'Coin flip rounds', unit: 'rounds' },
+  { id: 'color', name: 'Color', blurb: 'Color, number, and size bets', unit: 'bets' },
+  { id: 'aviator', name: 'Aviator', blurb: 'Crash rounds and cash outs', unit: 'bets' },
+  { id: 'call-break', name: 'Call Break', blurb: 'Spades matches', unit: 'matches' },
+];
+
+function money(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function count(value) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function stamp(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function outcome(won, extra) {
+  if (won === null || won === undefined) return extra ? `Open · ${extra}` : 'Open';
+  const base = won ? 'Won' : 'Lost';
+  return extra ? `${base} · ${extra}` : base;
+}
+
+async function gameSummary(id) {
+  if (id === 'ludo') {
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS rounds,
+              COUNT(*) FILTER (WHERE started_at > NOW() - INTERVAL '24 hours')::int AS today,
+              COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+              COALESCE(SUM(entry_fee), 0) AS stake,
+              COALESCE(SUM(prize_pool) FILTER (WHERE status = 'finished'), 0) AS payout,
+              MAX(started_at) AS last_at
+       FROM matches`
+    );
+    return result.rows[0];
+  }
+  if (id === 'head-tail') {
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS rounds,
+              COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours')::int AS today,
+              0::int AS active,
+              COALESCE(SUM(bet_amount), 0) AS stake,
+              COALESCE(SUM(payout), 0) AS payout,
+              MAX(created_at) AS last_at
+       FROM head_tail_rounds`
+    );
+    return result.rows[0];
+  }
+  if (id === 'color') {
+    const result = await pool.query(
+      `SELECT (SELECT COUNT(*)::int FROM color_bets) AS rounds,
+              (SELECT COUNT(*)::int FROM color_rounds) AS boards,
+              (SELECT COUNT(*)::int FROM color_bets WHERE created_at > NOW() - INTERVAL '24 hours') AS today,
+              (SELECT COUNT(*)::int FROM color_bets WHERE won IS NULL) AS active,
+              (SELECT COALESCE(SUM(amount), 0) FROM color_bets) AS stake,
+              (SELECT COALESCE(SUM(payout), 0) FROM color_bets) AS payout,
+              (SELECT MAX(created_at) FROM color_bets) AS last_at`
+    );
+    return result.rows[0];
+  }
+  if (id === 'aviator') {
+    const result = await pool.query(
+      `SELECT (SELECT COUNT(*)::int FROM aviator_bets) AS rounds,
+              (SELECT COUNT(*)::int FROM aviator_rounds) AS boards,
+              (SELECT COUNT(*)::int FROM aviator_bets WHERE created_at > NOW() - INTERVAL '24 hours') AS today,
+              (SELECT COUNT(*)::int FROM aviator_bets WHERE won IS NULL) AS active,
+              (SELECT COALESCE(SUM(amount), 0) FROM aviator_bets) AS stake,
+              (SELECT COALESCE(SUM(payout), 0) FROM aviator_bets) AS payout,
+              (SELECT MAX(created_at) FROM aviator_bets) AS last_at`
+    );
+    return result.rows[0];
+  }
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS rounds,
+            COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours')::int AS today,
+            COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+            COALESCE(SUM(bet_amount), 0) AS stake,
+            COALESCE(SUM(payout), 0) AS payout,
+            MAX(updated_at) AS last_at
+     FROM callbreak_matches`
+  );
+  return result.rows[0];
+}
+
+function presentSummary(game, row) {
+  return {
+    id: game.id,
+    name: game.name,
+    blurb: game.blurb,
+    rounds: count(row?.rounds),
+    unit: game.unit,
+    boards: row?.boards == null ? null : count(row.boards),
+    today: count(row?.today),
+    active: count(row?.active),
+    stake: money(row?.stake),
+    payout: money(row?.payout),
+    lastAt: stamp(row?.last_at),
+  };
+}
+
+async function gameActivity(id) {
+  if (id === 'ludo') {
+    const result = await pool.query(
+      `SELECT m.id, m.mode, m.entry_fee, m.prize_pool, m.status, m.started_at,
+              u.username AS winner_name,
+              (SELECT json_agg(u2.username ORDER BY mp.seat_index)
+               FROM match_players mp
+               JOIN users u2 ON u2.id = mp.user_id
+               WHERE mp.match_id = m.id) AS players
+       FROM matches m
+       LEFT JOIN users u ON u.id = m.winner_id
+       ORDER BY m.started_at DESC
+       LIMIT 80`
+    );
+    return result.rows.map((row) => {
+      const players = Array.isArray(row.players) ? row.players.filter(Boolean) : [];
+      const mode = row.mode === '2p' ? '1v1' : '2v2';
+      return {
+        id: row.id,
+        at: stamp(row.started_at),
+        player: players.join(', ') || '—',
+        action: mode,
+        stake: money(row.entry_fee),
+        result: row.status === 'finished'
+          ? outcome(Boolean(row.winner_name), row.winner_name || 'no winner')
+          : String(row.status || 'active'),
+        payout: money(row.prize_pool),
+      };
+    });
+  }
+
+  if (id === 'head-tail') {
+    const result = await pool.query(
+      `SELECT r.id, r.bet_amount, r.player_choice, r.outcome, r.won, r.payout, r.created_at, u.username
+       FROM head_tail_rounds r
+       JOIN users u ON u.id = r.user_id
+       ORDER BY r.created_at DESC
+       LIMIT 80`
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      at: stamp(row.created_at),
+      player: row.username,
+      action: `${row.player_choice} · landed ${row.outcome}`,
+      stake: money(row.bet_amount),
+      result: outcome(row.won),
+      payout: money(row.payout),
+    }));
+  }
+
+  if (id === 'color') {
+    const result = await pool.query(
+      `SELECT b.id, b.bet_type, b.bet_value, b.amount, b.won, b.payout, b.created_at,
+              u.username, r.number
+       FROM color_bets b
+       JOIN users u ON u.id = b.user_id
+       LEFT JOIN color_rounds r ON r.round_id = b.round_id
+       ORDER BY b.created_at DESC
+       LIMIT 80`
+    );
+    return result.rows.map((row) => {
+      let action = String(row.bet_value || '');
+      if (row.bet_type === 'number') action = `Number ${row.bet_value}`;
+      else if (row.bet_type === 'size') action = row.bet_value === 'big' ? 'Big' : 'Small';
+      else action = `Color ${row.bet_value}`;
+      const drawn = row.number == null ? '' : `drew ${row.number}`;
+      return {
+        id: row.id,
+        at: stamp(row.created_at),
+        player: row.username,
+        action,
+        stake: money(row.amount),
+        result: outcome(row.won, drawn),
+        payout: money(row.payout),
+      };
+    });
+  }
+
+  if (id === 'aviator') {
+    const result = await pool.query(
+      `SELECT b.id, b.slot, b.amount, b.auto_cashout, b.cashed_at, b.payout, b.won, b.created_at,
+              u.username, r.crash_point
+       FROM aviator_bets b
+       JOIN users u ON u.id = b.user_id
+       LEFT JOIN aviator_rounds r ON r.round_id = b.round_id
+       ORDER BY b.created_at DESC
+       LIMIT 80`
+    );
+    return result.rows.map((row) => {
+      const auto = row.auto_cashout ? ` · auto ${money(row.auto_cashout)}x` : '';
+      let resultLabel = 'Open';
+      if (row.won === true && row.cashed_at != null) resultLabel = `Cashed ${money(row.cashed_at)}x`;
+      else if (row.won === false && row.crash_point != null) resultLabel = `Flew away ${money(row.crash_point)}x`;
+      else if (row.crash_point != null) resultLabel = `Crash ${money(row.crash_point)}x`;
+      return {
+        id: row.id,
+        at: stamp(row.created_at),
+        player: row.username,
+        action: `Slot ${Number(row.slot) + 1}${auto}`,
+        stake: money(row.amount),
+        result: resultLabel,
+        payout: money(row.payout),
+      };
+    });
+  }
+
+  const result = await pool.query(
+    `SELECT m.id, m.status, m.bet_amount, m.payout, m.won, m.updated_at, u.username,
+            m.state->>'phase' AS phase
+     FROM callbreak_matches m
+     JOIN users u ON u.id = m.user_id
+     ORDER BY m.updated_at DESC
+     LIMIT 80`
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    at: stamp(row.updated_at),
+    player: row.username,
+    action: row.phase || row.status,
+    stake: money(row.bet_amount),
+    result: row.status === 'finished' ? outcome(row.won) : 'Playing',
+    payout: money(row.payout),
+  }));
+}
+
+router.get('/games', async (req, res) => {
+  try {
+    const games = await Promise.all(ADMIN_GAMES.map(async (game) => {
+      const row = await gameSummary(game.id);
+      return presentSummary(game, row);
+    }));
+    res.json({ games });
+  } catch (err) {
+    console.error('Admin games error:', err);
+    res.status(500).json({ error: 'Failed to fetch games' });
+  }
+});
+
+router.get('/games/:gameId/activity', async (req, res) => {
+  try {
+    const game = ADMIN_GAMES.find((item) => item.id === req.params.gameId);
+    if (!game) return res.status(404).json({ error: 'Game not found' });
+    const [summary, items] = await Promise.all([
+      gameSummary(game.id).then((row) => presentSummary(game, row)),
+      gameActivity(game.id),
+    ]);
+    res.json({ game: summary, items });
+  } catch (err) {
+    console.error('Admin game activity error:', err);
+    res.status(500).json({ error: 'Failed to fetch game activity' });
+  }
+});
+
 export default router;
