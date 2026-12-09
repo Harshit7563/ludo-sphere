@@ -25,11 +25,12 @@ function payoutFor(bet, config) {
   return Math.round(stake * multiplier * (1 - commission / 100) * 100) / 100;
 }
 
-function PlayingCard({ card, small, dim, disabled, onClick }) {
+function PlayingCard({ card, small, dim, disabled, onClick, style }) {
   return (
     <button
       type="button"
       className={`cb-card${card.red ? ' is-red' : ''}${small ? ' is-small' : ''}${dim ? ' is-dim' : ''}`}
+      style={style}
       disabled={disabled}
       onClick={onClick}
       aria-label={`${card.rank} of ${card.symbol}`}
@@ -39,7 +40,37 @@ function PlayingCard({ card, small, dim, disabled, onClick }) {
         <span className="cb-card-suit">{card.symbol}</span>
       </span>
       <span className="cb-card-center">{card.symbol}</span>
+      <span className="cb-card-corner cb-card-corner-br">
+        <span className="cb-card-rank">{card.rank}</span>
+        <span className="cb-card-suit">{card.symbol}</span>
+      </span>
     </button>
+  );
+}
+
+function nextDealSeat(seat) {
+  return (seat + 3) % 4;
+}
+
+function PremiumShuffle({ dealer }) {
+  const order = [];
+  let seat = nextDealSeat(dealer ?? 0);
+  for (let i = 0; i < 52; i += 1) {
+    order.push(seat);
+    seat = nextDealSeat(seat);
+  }
+  return (
+    <div className="cb-shuffle" aria-hidden>
+      <p className="cb-shuffle-label">Shuffling</p>
+      <div className="cb-riffle">
+        {Array.from({ length: 14 }, (_, i) => (
+          <span key={i} className="cb-back cb-riffle-card" style={{ '--i': i }} />
+        ))}
+      </div>
+      {order.map((to, i) => (
+        <span key={i} className={`cb-back cb-fly cb-fly-${to}`} style={{ '--i': i, '--n': i % 13 }} />
+      ))}
+    </div>
   );
 }
 
@@ -101,7 +132,9 @@ export default function CallBreak() {
   const [error, setError] = useState('');
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [seconds, setSeconds] = useState(null);
+  const [freshHand, setFreshHand] = useState(false);
   const runRef = useRef(null);
+  const prevPhase = useRef(null);
 
   const load = useCallback(async () => {
     const cfg = await api('/callbreak/config');
@@ -141,6 +174,31 @@ export default function CallBreak() {
     setBidPick(null);
     setLeaveAsk(false);
   }, [match?.round, match?.phase]);
+
+  useEffect(() => {
+    const previous = prevPhase.current;
+    prevPhase.current = match?.phase || null;
+    if (previous === 'dealing' && match?.phase === 'bidding') {
+      setFreshHand(true);
+      const timer = setTimeout(() => setFreshHand(false), 900);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [match?.phase]);
+
+  useEffect(() => {
+    if (match?.phase !== 'dealing') return undefined;
+    const wait = Math.max(700, Number(match.dealLeftMs) || 0);
+    let retry;
+    const timer = setTimeout(async () => {
+      const data = await runRef.current?.('/callbreak/shuffle-done', {}, true);
+      if (!data) retry = setTimeout(() => runRef.current?.('/callbreak/shuffle-done', {}, true), 700);
+    }, wait);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(retry);
+    };
+  }, [match?.id, match?.round, match?.phase]);
 
   useEffect(() => {
     if (!match) return undefined;
@@ -285,6 +343,8 @@ export default function CallBreak() {
               {seat(1) && <div className="cb-pos cb-pos-left"><Seat player={seat(1)} seconds={seconds} /></div>}
               {seat(3) && <div className="cb-pos cb-pos-right"><Seat player={seat(3)} seconds={seconds} /></div>}
 
+              {match.phase === 'dealing' && <PremiumShuffle dealer={match.dealer} />}
+
               <div className="cb-trick">
                 {match.trick.length === 0 && match.phase === 'playing' && (
                   <span className="cb-trick-empty">{yourTurn ? 'Your lead' : 'Waiting'}</span>
@@ -338,7 +398,7 @@ export default function CallBreak() {
             </div>
 
             <p className="cb-log">
-              {canPlay ? (RULE_COPY[match.rule] || match.ruleHint) : match.log[match.log.length - 1]}
+              {match.phase === 'dealing' ? 'Shuffling the deck' : canPlay ? (RULE_COPY[match.rule] || match.ruleHint) : match.log[match.log.length - 1]}
             </p>
 
             {you && match.phase !== 'finished' && (
@@ -353,9 +413,9 @@ export default function CallBreak() {
               </div>
             )}
 
-            {match.phase !== 'finished' && match.phase !== 'roundEnd' && (
-              <div className="cb-fan" role="list">
-                {match.yourHand.map((card) => {
+            {match.phase !== 'finished' && match.phase !== 'roundEnd' && match.phase !== 'dealing' && (
+              <div className={`cb-fan${freshHand ? ' is-fresh' : ''}`} role="list">
+                {match.yourHand.map((card, index) => {
                   const legal = !canPlay || match.legalCardIds.includes(card.id);
                   return (
                     <PlayingCard
@@ -364,6 +424,7 @@ export default function CallBreak() {
                       dim={canPlay && !legal}
                       disabled={!canPlay || !legal || busy}
                       onClick={() => playCard(card.id)}
+                      style={{ '--i': index }}
                     />
                   );
                 })}

@@ -9,6 +9,7 @@ const SEATS = [0, 1, 2, 3];
 export const MIN_CALL = 1;
 export const MAX_CALL = 13;
 export const TURN_MS = 12000;
+export const DEAL_MS = 3400;
 export const ROUND_OPTIONS = [1, 3, 5, 8];
 export const DEFAULT_ROUNDS = 5;
 
@@ -27,10 +28,14 @@ export function createDeck() {
 }
 
 export function shuffle(cards) {
-  const deck = cards.slice();
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = crypto.randomInt(0, i + 1);
-    [deck[i], deck[j]] = [deck[j], deck[i]];
+  let deck = cards.slice();
+  for (let pass = 0; pass < 3; pass += 1) {
+    for (let i = deck.length - 1; i > 0; i -= 1) {
+      const j = crypto.randomInt(0, i + 1);
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    const cut = crypto.randomInt(0, deck.length);
+    deck = deck.slice(cut).concat(deck.slice(0, cut));
   }
   return deck;
 }
@@ -234,10 +239,11 @@ function dealRound(match) {
   match.trick = [];
   match.lastTrick = null;
   match.roundScores = null;
-  match.phase = 'bidding';
+  match.phase = 'dealing';
   match.firstBidder = nextSeat(match, match.dealer);
-  match.turn = match.firstBidder;
-  armTimer(match);
+  match.turn = null;
+  match.dealUntil = Date.now() + DEAL_MS;
+  match.turnDeadline = null;
   if (tries > 1) pushLog(match, 'A hand had no spade or face card. Dealt again.');
   const label = match.tieBreak ? 'Tie-break' : `Round ${match.round}/${match.roundsTotal}`;
   pushLog(match, `${label}. ${match.players[match.dealer].name} deals. Spades are trump.`);
@@ -295,6 +301,17 @@ function finishRound(match) {
   match.turn = null;
   match.turnDeadline = null;
   pushLog(match, `Round ${match.round} over.`);
+}
+
+export function finishDealing(match) {
+  ensureMatch(match);
+  if (match.phase !== 'dealing') return false;
+  if (Date.now() + 600 < (match.dealUntil || 0)) throw new Error('Still shuffling');
+  match.phase = 'bidding';
+  match.turn = match.firstBidder;
+  match.dealUntil = null;
+  armTimer(match);
+  return true;
 }
 
 export function placeBid(match, seat, bid) {
@@ -504,6 +521,7 @@ export function publicState(match) {
     trickNumber: match.phase === 'bidding' ? 0 : Math.min(13, (match.tricksPlayed || 0) + (match.phase === 'playing' ? 1 : 0)),
     leadSuit: match.trick?.[0]?.card.suit || null,
     leadSymbol: match.trick?.[0] ? SYMBOL[match.trick[0].card.suit] : null,
+    dealLeftMs: match.phase === 'dealing' ? Math.max(0, (match.dealUntil || 0) - Date.now()) : 0,
     yourHand,
     legalCardIds: legalIds,
     rule,

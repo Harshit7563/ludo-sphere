@@ -16,6 +16,7 @@ import {
   autoMove,
   continueMatch,
   forfeit,
+  finishDealing,
   publicState,
 } from '../callbreak/engine.js';
 
@@ -307,7 +308,12 @@ router.post('/play', authMiddleware, (req, res) => {
   return act(req, res, (match) => playCard(match, 0, cardId));
 });
 
+router.post('/shuffle-done', authMiddleware, (req, res) => act(req, res, (match) => {
+  finishDealing(match);
+}));
+
 router.post('/step', authMiddleware, (req, res) => act(req, res, (match) => {
+  if (match.phase === 'dealing') finishDealing(match);
   if (!stepBot(match)) throw new Error('Your turn');
 }));
 
