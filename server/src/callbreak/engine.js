@@ -9,7 +9,7 @@ const SEATS = [0, 1, 2, 3];
 export const MIN_CALL = 1;
 export const MAX_CALL = 13;
 export const TURN_MS = 12000;
-export const DEAL_MS = 3400;
+export const DEAL_MS = 7800;
 export const ROUND_OPTIONS = [1, 3, 5, 8];
 export const DEFAULT_ROUNDS = 5;
 

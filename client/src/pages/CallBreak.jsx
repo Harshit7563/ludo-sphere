@@ -25,11 +25,19 @@ function payoutFor(bet, config) {
   return Math.round(stake * multiplier * (1 - commission / 100) * 100) / 100;
 }
 
-function PlayingCard({ card, small, dim, disabled, onClick, style }) {
+function PlayingCard({ card, small, dim, playable, suitStart, disabled, onClick, style }) {
+  const className = [
+    'cb-card',
+    card.red ? 'is-red' : '',
+    small ? 'is-small' : '',
+    dim ? 'is-dim' : '',
+    playable ? 'is-playable' : '',
+    suitStart ? 'is-suit-start' : '',
+  ].filter(Boolean).join(' ');
   return (
     <button
       type="button"
-      className={`cb-card${card.red ? ' is-red' : ''}${small ? ' is-small' : ''}${dim ? ' is-dim' : ''}`}
+      className={className}
       style={style}
       disabled={disabled}
       onClick={onClick}
@@ -133,8 +141,11 @@ export default function CallBreak() {
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [seconds, setSeconds] = useState(null);
   const [freshHand, setFreshHand] = useState(false);
+  const [tableCards, setTableCards] = useState([]);
+  const [thrownKey, setThrownKey] = useState('');
   const runRef = useRef(null);
   const prevPhase = useRef(null);
+  const trickLen = useRef(0);
 
   const load = useCallback(async () => {
     const cfg = await api('/callbreak/config');
@@ -185,6 +196,31 @@ export default function CallBreak() {
     }
     return undefined;
   }, [match?.phase]);
+
+  useEffect(() => {
+    if (!match || match.phase === 'dealing' || match.phase === 'bidding') {
+      trickLen.current = 0;
+      setTableCards([]);
+      return undefined;
+    }
+    const trick = match.trick || [];
+    if (trick.length === 0 && trickLen.current > 0 && match.lastTrick?.cards?.length === 4) {
+      const cards = match.lastTrick.cards;
+      const last = cards[cards.length - 1];
+      setTableCards(cards);
+      setThrownKey(`${last.seat}-${last.card.id}`);
+      trickLen.current = 0;
+      const timer = setTimeout(() => setTableCards([]), 560);
+      return () => clearTimeout(timer);
+    }
+    if (trick.length > trickLen.current && (trickLen.current > 0 || trick.length === 1)) {
+      const last = trick[trick.length - 1];
+      setThrownKey(`${last.seat}-${last.card.id}`);
+    }
+    trickLen.current = trick.length;
+    setTableCards(trick);
+    return undefined;
+  }, [match?.phase, match?.trick, match?.lastTrick]);
 
   useEffect(() => {
     if (match?.phase !== 'dealing') return undefined;
@@ -346,17 +382,22 @@ export default function CallBreak() {
               {match.phase === 'dealing' && <PremiumShuffle dealer={match.dealer} />}
 
               <div className="cb-trick">
-                {match.trick.length === 0 && match.phase === 'playing' && (
+                {tableCards.length === 0 && match.phase === 'playing' && (
                   <span className="cb-trick-empty">{yourTurn ? 'Your lead' : 'Waiting'}</span>
                 )}
                 {match.phase === 'bidding' && !yourTurn && (
                   <span className="cb-trick-empty">Bidding</span>
                 )}
-                {match.trick.map((play) => (
-                  <div key={`${play.seat}-${play.card.id}`} className={`cb-trick-card cb-trick-seat-${play.seat}`}>
-                    <PlayingCard card={play.card} small disabled />
-                  </div>
-                ))}
+                {tableCards.map((play) => {
+                  const key = `${play.seat}-${play.card.id}`;
+                  return (
+                    <div key={key} className={`cb-trick-card cb-trick-seat-${play.seat}`}>
+                      <div className={thrownKey === key ? 'cb-toss' : ''}>
+                        <PlayingCard card={play.card} small disabled />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               {match.phase === 'bidding' && yourTurn && (
@@ -416,15 +457,19 @@ export default function CallBreak() {
             {match.phase !== 'finished' && match.phase !== 'roundEnd' && match.phase !== 'dealing' && (
               <div className={`cb-fan${freshHand ? ' is-fresh' : ''}`} role="list">
                 {match.yourHand.map((card, index) => {
-                  const legal = !canPlay || match.legalCardIds.includes(card.id);
+                  const legal = match.legalCardIds.includes(card.id);
+                  const playable = canPlay && legal;
+                  const suitStart = index > 0 && match.yourHand[index - 1].suit !== card.suit;
                   return (
                     <PlayingCard
                       key={card.id}
                       card={card}
                       dim={canPlay && !legal}
-                      disabled={!canPlay || !legal || busy}
+                      playable={playable}
+                      suitStart={suitStart}
+                      disabled={!playable || busy}
                       onClick={() => playCard(card.id)}
-                      style={{ '--i': index }}
+                      style={{ '--i': index, zIndex: playable ? 30 : index + 1 }}
                     />
                   );
                 })}
