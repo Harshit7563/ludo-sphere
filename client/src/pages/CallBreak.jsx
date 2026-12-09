@@ -92,10 +92,9 @@ function Seat({ player, seconds, taking }) {
       <span className="cb-avatar" aria-hidden>{initial}</span>
       <span className="cb-seat-name">{player.name}</span>
       <span className="cb-pips">
-        <span>{player.tricks}</span>
-        <span>{bid}</span>
+        <span>{player.tricks}/{bid}</span>
       </span>
-      <span className="cb-seat-total">{player.total}</span>
+      <span className="cb-seat-total">{player.total} pts</span>
       {player.isTurn && seconds != null && <span className={`cb-seconds${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
     </div>
   );
@@ -383,6 +382,7 @@ export default function CallBreak() {
   const you = match?.players?.find((player) => player.isYou);
   const seat = (id) => match?.players?.find((player) => player.seat === id);
   const yourTurn = match && match.turn === 0 && (match.phase === 'bidding' || match.phase === 'playing');
+  const caller = match?.players?.find((player) => player.isTurn);
   const canPlay = match?.phase === 'playing' && yourTurn && !holdingTrick;
   const prize = payoutFor(betAmount, config);
   const calls = [];
@@ -497,7 +497,7 @@ export default function CallBreak() {
                   <span className="cb-trick-empty">{yourTurn ? 'Your lead' : 'Waiting'}</span>
                 )}
                 {match.phase === 'bidding' && !yourTurn && (
-                  <span className="cb-trick-empty">Bidding</span>
+                  <span className="cb-trick-empty">{caller ? `${caller.name} to call` : 'Bidding'}</span>
                 )}
                 {tableCards.map((play) => {
                   const key = `${play.seat}-${play.card.id}`;

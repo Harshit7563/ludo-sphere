@@ -437,6 +437,20 @@
 }
 .cb-fan .cb-card:first-child { margin-left: 0; }
 
+.cb-fan .cb-card {
+  overflow: hidden;
+}
+.cb-fan .cb-card .cb-card-center,
+.cb-fan .cb-card .cb-card-corner-br {
+  display: none;
+}
+.cb-fan .cb-card:last-child .cb-card-center,
+.cb-fan .cb-card.is-playable .cb-card-center {
+  display: block;
+}
+.cb-fan .cb-card-rank { font-size: 13px; }
+.cb-fan .cb-card-suit { font-size: 12px; }
+
 .cb-fan .cb-card.is-playable {
   transform: translateY(-16px);
   z-index: 8;
