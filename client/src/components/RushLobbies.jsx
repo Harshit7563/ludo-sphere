@@ -14,26 +14,6 @@ const LOBBIES = [
     hot: true,
   },
   {
-    id: 'head-tail',
-    title: 'Head & Tail',
-    sub: 'Instant flip',
-    fee: '2×',
-    prize: 'Win 2×',
-    gradient: 'rush-lobby-gold',
-    icon: 'flip',
-    path: '/head-tail',
-  },
-  {
-    id: 'color',
-    title: 'Color',
-    sub: 'Pick a color',
-    fee: 'LIVE',
-    prize: 'Win 2×',
-    gradient: 'rush-lobby-purple',
-    icon: 'color',
-    path: '/color',
-  },
-  {
     id: 'aviator',
     title: 'Aviator',
     sub: 'Cash out in time',
@@ -52,6 +32,37 @@ const LOBBIES = [
     gradient: 'rush-lobby-crimson',
     icon: 'cards',
     path: '/call-break',
+  },
+  {
+    id: 'rummy',
+    title: 'Rummy',
+    sub: '13 cards · points',
+    fee: '13',
+    prize: 'Win the show',
+    gradient: 'rush-lobby-green',
+    icon: 'rummy',
+    path: '/rummy',
+    fresh: true,
+  },
+  {
+    id: 'head-tail',
+    title: 'Head & Tail',
+    sub: 'Instant flip',
+    fee: '2×',
+    prize: 'Win 2×',
+    gradient: 'rush-lobby-gold',
+    icon: 'flip',
+    path: '/head-tail',
+  },
+  {
+    id: 'color',
+    title: 'Color',
+    sub: 'Pick a color',
+    fee: 'LIVE',
+    prize: 'Win 2×',
+    gradient: 'rush-lobby-purple',
+    icon: 'color',
+    path: '/color',
   },
 ];
 
@@ -103,6 +114,23 @@ function GameIcon({ name }) {
   if (name === 'aviator') {
     return <img src="/aviator-badge.png" alt="" />;
   }
+  if (name === 'rummy') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <g transform="rotate(-16 22 34)">
+          <rect x="8" y="14" width="26" height="36" rx="3" fill="#1b3a2f" stroke="#ffe082" strokeWidth="1.2" />
+          <text x="13" y="28" fontFamily="Poppins, sans-serif" fontSize="11" fontWeight="800" fill="#ffe082">J</text>
+        </g>
+        <g transform="rotate(14 44 32)">
+          <rect x="32" y="12" width="26" height="36" rx="3" fill="#7f1028" stroke="#ffe082" strokeWidth="1.2" />
+          <text x="37" y="26" fontFamily="Poppins, sans-serif" fontSize="11" fontWeight="800" fill="#ffe082">K</text>
+        </g>
+        <rect x="18" y="16" width="28" height="38" rx="3.5" fill="#fff" stroke="#f0c14b" strokeWidth="1.3" />
+        <text x="23" y="32" fontFamily="Poppins, sans-serif" fontSize="13" fontWeight="800" fill="#c62828">A</text>
+        <text x="34" y="46" fontFamily="Poppins, sans-serif" fontSize="14" fontWeight="800" fill="#c62828">♥</text>
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 64 64" aria-hidden>
       <g transform="rotate(10 40 32)">
@@ -144,13 +172,14 @@ export default function RushLobbies() {
           <motion.button
             key={lobby.id}
             type="button"
-            className={`rush-lobby-card ${lobby.gradient}${lobby.hot ? ' has-hot' : ''}`}
+            className={`rush-lobby-card ${lobby.gradient}${lobby.hot || lobby.fresh ? ' has-hot' : ''}`}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.06 }}
             whileTap={{ scale: 0.96 }}
             onClick={() => navigate(lobby.path)}
           >
+            {lobby.fresh && <span className="rush-new-tag">NEW</span>}
             {lobby.hot && (
               <span className="rush-hot-tag">
                 <svg className="rush-hot-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden>

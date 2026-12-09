@@ -2,7 +2,7 @@ import { Router } from 'express';
 import crypto from 'crypto';
 import pool from '../db/pool.js';
 import { authMiddleware } from '../middleware/auth.js';
-import { pickRandomIndianName } from '../game/indianNames.js';
+import { pickRandomIndianName, pickUniqueAiAvatars } from '../game/indianNames.js';
 import {
   ROUND_OPTIONS,
   DEFAULT_ROUNDS,
@@ -198,10 +198,11 @@ router.post('/start', authMiddleware, async (req, res) => {
     }
 
     const userRow = await client.query(
-      'SELECT display_name, username FROM users WHERE id = $1',
+      'SELECT display_name, username, avatar_url FROM users WHERE id = $1',
       [req.user.id]
     );
     const youName = shortName(userRow.rows[0]?.display_name || userRow.rows[0]?.username || 'You');
+    const youAvatar = userRow.rows[0]?.avatar_url || null;
 
     if (bet > 0) {
       const wallet = await client.query(
@@ -236,7 +237,9 @@ router.post('/start', authMiddleware, async (req, res) => {
       betAmount: bet,
       winPayout: calcPayout(bet),
       youName,
+      youAvatar,
       opponentNames: opponentNames(),
+      opponentAvatars: pickUniqueAiAvatars(3),
       rounds: ROUND_OPTIONS.includes(rounds) ? rounds : DEFAULT_ROUNDS,
     });
 

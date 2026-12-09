@@ -35,6 +35,15 @@ export function pickRandomAiAvatar() {
   return `kfp:${id}`;
 }
 
+export function pickUniqueAiAvatars(count) {
+  const pool = [...KFP_AVATAR_IDS];
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count).map((id) => `kfp:${id}`);
+}
+
 export async function buildPlayerProfiles(pool, playerIds, botOverrides = null) {
   const result = await pool.query(
     `SELECT id, username, display_name, avatar_url FROM users WHERE id = ANY($1::uuid[])`,

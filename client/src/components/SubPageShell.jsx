@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import RushHeader from './RushHeader';
 
-export default function SubPageShell({ title, children, className = '', onBack }) {
+export default function SubPageShell({ title, children, className = '', onBack, end = null }) {
   const navigate = useNavigate();
 
   return (
@@ -18,6 +18,7 @@ export default function SubPageShell({ title, children, className = '', onBack }
           ←
         </button>
         <h1>{title}</h1>
+        {end}
       </div>
 
       {children}

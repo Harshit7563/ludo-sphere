@@ -25,6 +25,7 @@ import headTailRoutes from './routes/headTail.js';
 import colorRoutes from './routes/color.js';
 import aviatorRoutes from './routes/aviator.js';
 import callbreakRoutes from './routes/callbreak.js';
+import rummyRoutes from './routes/rummy.js';
 import appConfigRoutes from './routes/appConfig.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -124,6 +125,7 @@ app.use('/api/head-tail', headTailRoutes);
 app.use('/api/color', colorRoutes);
 app.use('/api/aviator', aviatorRoutes);
 app.use('/api/callbreak', callbreakRoutes);
+app.use('/api/rummy', rummyRoutes);
 
 // Serve React build in production
 const clientDist = path.join(__dirname, '../../client/dist');

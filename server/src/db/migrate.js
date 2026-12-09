@@ -285,6 +285,22 @@ CREATE TABLE IF NOT EXISTS aviator_bets (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_aviator_one_slot ON aviator_bets(user_id, round_id, slot);
 CREATE INDEX IF NOT EXISTS idx_aviator_bets_round ON aviator_bets(round_id);
+
+CREATE TABLE IF NOT EXISTS rummy_matches (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id),
+  status VARCHAR(20) NOT NULL CHECK (status IN ('active', 'finished')),
+  bet_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  payout DECIMAL(12, 2) DEFAULT 0,
+  won BOOLEAN,
+  state JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_rummy_one_active
+  ON rummy_matches(user_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_rummy_user ON rummy_matches(user_id, created_at DESC);
 `;
 
 async function migrate() {

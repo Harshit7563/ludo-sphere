@@ -1171,10 +1171,6 @@ button.socket-status {
   animation: rush-shine 4s infinite;
 }
 
-.rush-lobby-grid--games .rush-lobby-card:last-child {
-  grid-column: 1 / -1;
-}
-
 .rush-lobby-grid--games .rush-lobby-icon {
   width: 52px;
   height: 52px;
@@ -1229,6 +1225,25 @@ button.socket-status {
 .rush-lobby-gold {
   background: linear-gradient(160deg, #ffa000 0%, #ff6f00 50%, #e65100 100%);
   box-shadow: 0 5px 0 #bf360c, 0 10px 24px rgba(255, 193, 7, 0.25);
+}
+.rush-lobby-green {
+  background: linear-gradient(160deg, #1b8f4a 0%, #0d4a2b 100%);
+  box-shadow: 0 5px 0 #08331c, 0 10px 24px rgba(27, 143, 74, 0.28);
+}
+
+.rush-new-tag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  padding: 5px 12px 5px 10px;
+  border-radius: 0 17px 0 14px;
+  background: linear-gradient(135deg, #69f0ae, #00c853);
+  color: #08331c;
+  font-family: 'Poppins', var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
 }
 
 .rush-hot-tag {

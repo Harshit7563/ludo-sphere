@@ -526,10 +526,11 @@ router.put('/fraud/:id/resolve', async (req, res) => {
 
 const ADMIN_GAMES = [
   { id: 'ludo', name: 'Ludo', blurb: '1v1 and 2v2 matches', unit: 'matches' },
-  { id: 'head-tail', name: 'Head & Tail', blurb: 'Coin flip rounds', unit: 'rounds' },
-  { id: 'color', name: 'Color', blurb: 'Color, number, and size bets', unit: 'bets' },
   { id: 'aviator', name: 'Aviator', blurb: 'Crash rounds and cash outs', unit: 'bets' },
   { id: 'call-break', name: 'Call Break', blurb: 'Spades matches', unit: 'matches' },
+  { id: 'rummy', name: 'Rummy', blurb: 'Points rummy tables', unit: 'matches' },
+  { id: 'head-tail', name: 'Head & Tail', blurb: 'Coin flip rounds', unit: 'rounds' },
+  { id: 'color', name: 'Color', blurb: 'Color, number, and size bets', unit: 'bets' },
 ];
 
 function money(value) {
@@ -600,6 +601,18 @@ async function gameSummary(id) {
               (SELECT COALESCE(SUM(amount), 0) FROM aviator_bets) AS stake,
               (SELECT COALESCE(SUM(payout), 0) FROM aviator_bets) AS payout,
               (SELECT MAX(created_at) FROM aviator_bets) AS last_at`
+    );
+    return result.rows[0];
+  }
+  if (id === 'rummy') {
+    const result = await pool.query(
+      `SELECT COUNT(*)::int AS rounds,
+              COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours')::int AS today,
+              COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+              COALESCE(SUM(bet_amount), 0) AS stake,
+              COALESCE(SUM(payout), 0) AS payout,
+              MAX(updated_at) AS last_at
+       FROM rummy_matches`
     );
     return result.rows[0];
   }
@@ -735,6 +748,26 @@ async function gameActivity(id) {
         payout: money(row.payout),
       };
     });
+  }
+
+  if (id === 'rummy') {
+    const result = await pool.query(
+      `SELECT m.id, m.status, m.bet_amount, m.payout, m.won, m.updated_at, u.username,
+              m.state->>'phase' AS phase
+       FROM rummy_matches m
+       JOIN users u ON u.id = m.user_id
+       ORDER BY m.updated_at DESC
+       LIMIT 80`
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      at: stamp(row.updated_at),
+      player: row.username,
+      action: row.phase || row.status,
+      stake: money(row.bet_amount),
+      result: row.status === 'finished' ? outcome(row.won) : 'Playing',
+      payout: money(row.payout),
+    }));
   }
 
   const result = await pool.query(

@@ -1,0 +1,134 @@
+.page-rummy.page-sub { overflow-x: hidden; padding-bottom: 18px; }
+
+.ry-shell { display: flex; flex-direction: column; gap: 10px; }
+.ry-error { margin: 0; color: #ffcdd2; font-size: 13px; font-weight: 700; }
+.ry-hero h2, .ry-pick-head strong, .ry-result h2 { color: #ffe082; }
+.ry-hero p { margin: 0; color: #f0c14b; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.ry-hero h2 { margin: 4px 0 0; font-size: 22px; }
+.ry-pick, .ry-result, .ry-modal-card {
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ry-pick-head, .ry-bar, .ry-result li, .ry-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ry-pick-head span, .ry-note, .ry-log, .ry-you, .ry-seat span, .ry-deck small, .ry-wild small { color: rgba(255,255,255,0.72); font-size: 12px; font-weight: 700; }
+.ry-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+.ry-grid button, .ry-actions button, .ry-modal-card button, .ry-go {
+  height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.06); color: #fff; font-weight: 800; cursor: pointer;
+}
+.ry-grid button.is-on { background: #f0c14b; color: #3e2723; border-color: transparent; }
+.ry-note { margin: 8px 0 0; }
+.ry-go { width: 100%; border: none; background: linear-gradient(180deg, #3dbe63, #1f8f3a); }
+.ry-go:disabled, .ry-actions button:disabled, .ry-deck:disabled { opacity: 0.45; cursor: default; }
+
+.ry-bar { color: #fff; font-size: 13px; font-weight: 800; }
+.ry-bar .is-low { color: #ff8a80; }
+.ry-seats { display: flex; gap: 8px; overflow-x: auto; }
+.ry-seat { min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: #fff; font-size: 11px; }
+.ry-seat img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: center 18%; border: 2px solid rgba(255,255,255,0.3); }
+.ry-seat.is-turn img { border-color: #ffe082; box-shadow: 0 0 0 3px rgba(240,193,75,0.45); }
+.ry-seat.is-out { opacity: 0.45; }
+.ry-felt {
+  position: relative;
+  width: calc(100% + 32px);
+  margin-left: -16px;
+  aspect-ratio: 935 / 351;
+  background: url('/rummy-table.png?v=2') center / 100% 100% no-repeat;
+  container-type: inline-size;
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.4));
+}
+.ry-slot {
+  position: absolute;
+  top: 32.76%;
+  width: 7.49%;
+  height: 27.92%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #fff;
+}
+.ry-slot-closed { left: 34.65%; }
+.ry-slot-open { left: 44.92%; }
+.ry-slot-wild { left: 55.19%; }
+.ry-slot-finish { left: 66%; }
+.ry-slot:disabled { opacity: 1; cursor: default; }
+.ry-felt .ry-back,
+.ry-felt .ry-empty {
+  display: block;
+}
+.ry-felt .ry-back,
+.ry-felt .ry-empty,
+.ry-felt .ry-card {
+  width: 100%;
+  height: 100%;
+  border-radius: 12%;
+  transform: scale(1.08);
+}
+.ry-felt .ry-card.is-tiny { width: 100%; height: 100%; }
+.ry-felt .ry-card { padding: 8% 9%; }
+.ry-felt .ry-card strong { font-size: 2.7cqw; }
+.ry-felt .ry-card em { font-size: 3.1cqw; }
+.ry-felt .ry-empty { font-size: 2.2cqw; }
+.ry-piles {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+}
+.ry-deck, .ry-wild { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: #fff; }
+.ry-back, .ry-empty {
+  width: 52px; height: 74px; border-radius: 8px;
+  background: linear-gradient(160deg, #7f1028, #3e0a18);
+  border: 1px solid #ffe082;
+}
+.ry-empty { display: grid; place-items: center; background: rgba(0,0,0,0.25); font-size: 11px; font-weight: 800; }
+.ry-card {
+  width: 46px; height: 64px; border-radius: 8px; background: #fff; color: #1a1a1a;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  padding: 4px 5px; box-sizing: border-box; border: 1px solid rgba(0,0,0,0.15);
+}
+.ry-card strong { font-size: 14px; line-height: 1; }
+.ry-card em { font-style: normal; font-size: 16px; align-self: flex-end; }
+.ry-card.is-red { color: #c62828; }
+.ry-card.is-joker { background: #2a2150; color: #ffe082; align-items: center; justify-content: center; }
+.ry-card.is-joker em { font-size: 10px; }
+.ry-card.is-tiny { width: 40px; height: 56px; }
+.ry-hand { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 10px; }
+.ry-hand .ry-card { width: 36px; height: 52px; }
+.ry-hand .ry-card strong { font-size: 12px; }
+.ry-hand .ry-card em { font-size: 13px; }
+.ry-group { display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: rgba(255,255,255,0.04); }
+.ry-group button { position: relative; padding: 0; border: none; background: none; }
+.ry-group button.is-on .ry-card { transform: translateY(-8px); box-shadow: 0 0 0 2px #ffe082; }
+.ry-group i {
+  position: absolute; right: 2px; bottom: 2px; font-style: normal; font-size: 9px; font-weight: 800;
+  color: #08331c; background: #69f0ae; border-radius: 6px; padding: 0 3px;
+}
+.ry-actions { flex-wrap: wrap; }
+.ry-actions button { flex: 1; min-width: 72px; }
+.ry-actions .is-drop { background: #8d2a2a; }
+.ry-actions .is-show { background: #1f8f3a; }
+.ry-log, .ry-you { margin: 0; text-align: center; }
+.ry-toss, .ry-result, .ry-modal {
+  position: relative;
+}
+.ry-toss { text-align: center; color: #fff; }
+.ry-toss-row, .ry-result ul { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0; margin: 8px 0 0; list-style: none; }
+.ry-toss-row div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+.ry-toss-row .is-won .ry-card { box-shadow: 0 0 0 2px #ffe082; }
+.ry-result { position: relative; }
+.ry-result h2 { margin: 0 0 6px; text-align: center; }
+.ry-result p { text-align: center; color: #fff; font-weight: 800; }
+.ry-result li { width: 100%; color: #fff; }
+.ry-leave { background: none; border: none; color: rgba(255,255,255,0.6); font-weight: 800; width: 100%; }
+.ry-modal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(5,8,16,0.78); }
+.ry-modal-card { width: min(360px, 100%); text-align: center; }
+.ry-modal-card h2 { margin: 0 0 6px; color: #fff; }
+.ry-modal-card p { color: rgba(255,255,255,0.75); font-size: 13px; font-weight: 700; }
+.ry-modal-card div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ry-modal-card button:last-child { background: #8d2a2a; }

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import SubPageShell from '../components/SubPageShell';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { soundEngine } from '../audio/soundEngine';
-import GameSoundToggle from '../components/GameSoundToggle';
+import { useSound } from '../context/SoundContext';
+import { getAvatarSrc, KFP_AVATARS } from '../data/kungFuPandaAvatars';
 
 const RULE_COPY = {
   lead: 'Your lead',
@@ -84,18 +86,48 @@ function PremiumShuffle({ dealer }) {
   );
 }
 
-function Seat({ player, seconds, taking }) {
-  const initial = (player.name || '?').trim().charAt(0).toUpperCase();
+function seatAvatar(player) {
+  if (player.avatarUrl) return getAvatarSrc({ avatar_url: player.avatarUrl });
+  let n = player.seat || 0;
+  const name = player.name || '';
+  for (let i = 0; i < name.length; i += 1) n = (n * 33 + name.charCodeAt(i)) >>> 0;
+  return KFP_AVATARS[n % KFP_AVATARS.length].src;
+}
+
+function SoundToggle() {
+  const { enabled, toggleSound } = useSound();
+  const flip = () => {
+    const next = toggleSound();
+    if (next) soundEngine.play('uiTap', { volume: 0.7 });
+  };
+  return (
+    <button
+      type="button"
+      className={`cb-sound-row${enabled ? ' is-on' : ''}`}
+      onClick={flip}
+      aria-pressed={enabled}
+    >
+      <span>{enabled ? 'Sound on' : 'Sound off'}</span>
+      <span className="cb-sound-switch" aria-hidden><span /></span>
+    </button>
+  );
+}
+
+function Seat({ player, seconds, taking, side = 'top' }) {
   const bid = player.bid == null ? '–' : player.bid;
   return (
-    <div className={`cb-seat${player.isTurn ? ' is-turn' : ''}${player.isDealer ? ' is-dealer' : ''}${taking ? ' is-taking' : ''}`}>
-      <span className="cb-avatar" aria-hidden>{initial}</span>
-      <span className="cb-seat-name">{player.name}</span>
-      <span className="cb-pips">
-        <span>{player.tricks}/{bid}</span>
+    <div className={`cb-seat is-${side}${player.isTurn ? ' is-turn' : ''}${player.isDealer ? ' is-dealer' : ''}${taking ? ' is-taking' : ''}`}>
+      <span className="cb-avatar" aria-hidden>
+        <img src={seatAvatar(player)} alt="" />
       </span>
-      <span className="cb-seat-total">{player.total} pts</span>
-      {player.isTurn && seconds != null && <span className={`cb-seconds${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
+      <span className="cb-seat-meta">
+        <span className="cb-seat-name">{player.name}</span>
+        <span className="cb-pips">
+          <span>{player.tricks}/{bid}</span>
+        </span>
+        <span className="cb-seat-total">{player.total} pts</span>
+        {player.isTurn && seconds != null && <span className={`cb-seconds${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
+      </span>
     </div>
   );
 }
@@ -157,6 +189,7 @@ function ScoreSheet({ match, onContinue, busy, finalView }) {
 }
 
 export default function CallBreak() {
+  const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const [config, setConfig] = useState(null);
   const [match, setMatch] = useState(null);
@@ -166,6 +199,7 @@ export default function CallBreak() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [leaveAsk, setLeaveAsk] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(null);
   const [freshHand, setFreshHand] = useState(false);
   const [tableCards, setTableCards] = useState([]);
@@ -378,6 +412,18 @@ export default function CallBreak() {
     soundEngine.play('cardTap');
     run('/callbreak/play', { cardId });
   };
+  const inGame = Boolean(match && match.phase !== 'finished');
+  const goBack = () => {
+    if (inGame) {
+      setLeaveAsk(true);
+      return;
+    }
+    navigate(-1);
+  };
+  const confirmExit = async () => {
+    const data = await run('/callbreak/leave');
+    if (data) navigate(-1);
+  };
 
   const you = match?.players?.find((player) => player.isYou);
   const seat = (id) => match?.players?.find((player) => player.seat === id);
@@ -411,7 +457,22 @@ export default function CallBreak() {
   }
 
   return (
-    <SubPageShell title="Call Break" className="page-callbreak">
+    <SubPageShell
+      title="Call Break"
+      className="page-callbreak"
+      onBack={goBack}
+      end={(
+        <button type="button" className="cb-settings" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
+            <path
+              fill="currentColor"
+              fillRule="evenodd"
+              d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.478.478 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"
+            />
+          </svg>
+        </button>
+      )}
+    >
       <div className="cb-shell" onPointerDown={() => soundEngine.unlock()}>
         {error && <p className="cb-error">{error}</p>}
 
@@ -422,14 +483,6 @@ export default function CallBreak() {
               <h2>Call Break</h2>
               <p>4 players. 13 cards. Bid the tricks you will win, then play 5 rounds.</p>
             </div>
-
-            <div className="cb-rules">
-              <span>Follow suit. If you can beat the card on the table, you must.</span>
-              <span>No suit in hand means a spade. No spade means any card.</span>
-              <span>Make the bid for those points, plus 0.1 each extra trick. Miss it and the bid is minus.</span>
-              <span>A bid of 8 or more, if made, scores 13. Highest total wins.</span>
-            </div>
-
             <div className="cb-stake">
               <div className="cb-stake-head">
                 <span>Rounds</span>
@@ -481,14 +534,11 @@ export default function CallBreak() {
               <span>{match.tieBreak ? 'Tie-break' : `Round ${match.round}/${match.roundsTotal}`}</span>
               <span className="cb-trump">♠ Trump</span>
               <span>{yourTurn && seconds != null ? `${seconds}s` : match.betAmount > 0 ? rupee(match.betAmount) : 'Practice'}</span>
-              <GameSoundToggle className="cb-sound" />
             </div>
 
+            <div className="cb-rail">
             <div className="cb-felt">
               <span className="cb-watermark" aria-hidden>♠</span>
-              {seat(2) && <div className="cb-pos cb-pos-top"><Seat player={seat(2)} seconds={seconds} taking={collectSeat === 2} /></div>}
-              {seat(1) && <div className="cb-pos cb-pos-left"><Seat player={seat(1)} seconds={seconds} taking={collectSeat === 1} /></div>}
-              {seat(3) && <div className="cb-pos cb-pos-right"><Seat player={seat(3)} seconds={seconds} taking={collectSeat === 3} /></div>}
 
               {match.phase === 'dealing' && <PremiumShuffle dealer={match.dealer} />}
 
@@ -536,6 +586,10 @@ export default function CallBreak() {
               )}
 
             </div>
+              {seat(2) && <div className="cb-pos cb-pos-top"><Seat player={seat(2)} seconds={seconds} taking={collectSeat === 2} side="top" /></div>}
+              {seat(1) && <div className="cb-pos cb-pos-left"><Seat player={seat(1)} seconds={seconds} taking={collectSeat === 1} side="left" /></div>}
+              {seat(3) && <div className="cb-pos cb-pos-right"><Seat player={seat(3)} seconds={seconds} taking={collectSeat === 3} side="right" /></div>}
+            </div>
 
             <p className="cb-log">
               {match.phase === 'dealing' ? 'Shuffling the deck' : canPlay ? (RULE_COPY[match.rule] || match.ruleHint) : match.log[match.log.length - 1]}
@@ -575,16 +629,8 @@ export default function CallBreak() {
               </div>
             )}
 
-            {match.phase !== 'finished' && (
-              leaveAsk ? (
-                <div className="cb-leave">
-                  <p>Leave the table? The entry is not returned.</p>
-                  <button type="button" className="cb-leave-stay" onClick={() => setLeaveAsk(false)}>Stay</button>
-                  <button type="button" className="cb-leave-go" disabled={busy} onClick={() => run('/callbreak/leave')}>Leave</button>
-                </div>
-              ) : (
-                <button type="button" className="cb-leave-link" onClick={() => setLeaveAsk(true)}>Leave table</button>
-              )
+            {inGame && (
+              <button type="button" className="cb-leave-link" onClick={() => setLeaveAsk(true)}>Leave table</button>
             )}
 
             {(match.phase === 'roundEnd' && !holdingTrick) || match.phase === 'finished' ? (
@@ -606,6 +652,28 @@ export default function CallBreak() {
               </div>
             ) : null}
           </section>
+        )}
+        {settingsOpen && (
+          <div className="cb-exit" onClick={() => setSettingsOpen(false)}>
+            <div className="cb-exit-card cb-settings-card" role="dialog" aria-label="Settings" onClick={(event) => event.stopPropagation()}>
+              <p className="cb-sheet-kicker">Settings</p>
+              <h2>Sound</h2>
+              <SoundToggle />
+            </div>
+          </div>
+        )}
+        {leaveAsk && inGame && (
+          <div className="cb-exit">
+            <div className="cb-exit-card">
+              <p className="cb-sheet-kicker">Exit</p>
+              <h2>Leave this table?</h2>
+              <p>{match.betAmount > 0 ? 'You will be out. The entry is not returned.' : 'You will be out of this game.'}</p>
+              <div className="cb-leave">
+                <button type="button" className="cb-leave-stay" onClick={() => setLeaveAsk(false)}>Stay</button>
+                <button type="button" className="cb-leave-go" disabled={busy} onClick={confirmExit}>Exit</button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </SubPageShell>

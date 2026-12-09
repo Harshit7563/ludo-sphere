@@ -455,7 +455,7 @@ export function peekContinue(match) {
   return 'next';
 }
 
-export function createMatch({ id, betAmount, winPayout, youName, opponentNames, rounds }) {
+export function createMatch({ id, betAmount, winPayout, youName, youAvatar, opponentNames, opponentAvatars, rounds }) {
   const roundsTotal = ROUND_OPTIONS.includes(Number(rounds)) ? Number(rounds) : DEFAULT_ROUNDS;
   const dealer = crypto.randomInt(0, 4);
   const match = {
@@ -480,10 +480,10 @@ export function createMatch({ id, betAmount, winPayout, youName, opponentNames, 
     trick: [],
     lastTrick: null,
     players: [
-      { name: youName || 'You' },
-      { name: opponentNames[0] },
-      { name: opponentNames[1] },
-      { name: opponentNames[2] },
+      { name: youName || 'You', avatarUrl: youAvatar || null },
+      { name: opponentNames[0], avatarUrl: opponentAvatars?.[0] || null },
+      { name: opponentNames[1], avatarUrl: opponentAvatars?.[1] || null },
+      { name: opponentNames[2], avatarUrl: opponentAvatars?.[2] || null },
     ],
     result: null,
     settled: betAmount <= 0,
@@ -544,6 +544,7 @@ export function publicState(match) {
     players: match.players.map((player, seat) => ({
       seat,
       name: player.name,
+      avatarUrl: player.avatarUrl || null,
       isYou: seat === 0,
       isTurn: match.turn === seat,
       isDealer: match.dealer === seat,
