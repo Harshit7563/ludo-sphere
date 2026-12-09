@@ -46,7 +46,7 @@ const LOBBIES = [
   {
     id: 'call-break',
     title: 'Call Break',
-    sub: '4 players · spades',
+    sub: '5 rounds · spades',
     fee: '2×',
     prize: 'Win 2×',
     gradient: 'rush-lobby-crimson',

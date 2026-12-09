@@ -3,7 +3,21 @@ import crypto from 'crypto';
 import pool from '../db/pool.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { pickRandomIndianName } from '../game/indianNames.js';
-import { createMatch, placeBid, playCard, advanceBots, publicState } from '../callbreak/engine.js';
+import {
+  ROUND_OPTIONS,
+  DEFAULT_ROUNDS,
+  MIN_CALL,
+  MAX_CALL,
+  TURN_MS,
+  createMatch,
+  placeBid,
+  playCard,
+  stepBot,
+  autoMove,
+  continueMatch,
+  forfeit,
+  publicState,
+} from '../callbreak/engine.js';
 
 const router = Router();
 
@@ -147,8 +161,11 @@ router.get('/config', authMiddleware, async (req, res) => {
       betOptions: BET_OPTIONS,
       winMultiplier: WIN_MULTIPLIER,
       commissionRate: COMMISSION_RATE,
-      minCall: 1,
-      maxCall: 8,
+      minCall: MIN_CALL,
+      maxCall: MAX_CALL,
+      roundsOptions: ROUND_OPTIONS,
+      defaultRounds: DEFAULT_ROUNDS,
+      turnMs: TURN_MS,
       ...wallet,
       match: row ? publicState(row.state) : null,
     });
@@ -210,12 +227,14 @@ router.post('/start', authMiddleware, async (req, res) => {
       );
     }
 
+    const rounds = Number(req.body?.rounds);
     const match = createMatch({
       id: crypto.randomUUID(),
       betAmount: bet,
       winPayout: calcPayout(bet),
       youName,
       opponentNames: opponentNames(),
+      rounds: ROUND_OPTIONS.includes(rounds) ? rounds : DEFAULT_ROUNDS,
     });
 
     await client.query(
@@ -257,7 +276,6 @@ async function act(req, res, mutate) {
     }
     const before = row.state.log?.length || 0;
     mutate(row.state);
-    advanceBots(row.state);
     await saveMatch(client, req.user.id, row.state);
     await client.query('COMMIT');
     const wallet = await walletView(pool, req.user.id);
@@ -288,5 +306,20 @@ router.post('/play', authMiddleware, (req, res) => {
   const cardId = String(req.body?.cardId || '');
   return act(req, res, (match) => playCard(match, 0, cardId));
 });
+
+router.post('/step', authMiddleware, (req, res) => act(req, res, (match) => {
+  if (!stepBot(match)) throw new Error('Your turn');
+}));
+
+router.post('/timeout', authMiddleware, (req, res) => act(req, res, (match) => {
+  if (match.turn !== 0) throw new Error('Not your turn');
+  if (match.phase !== 'bidding' && match.phase !== 'playing') throw new Error('Nothing to play');
+  if (!match.turnDeadline || Date.now() + 2000 < match.turnDeadline) throw new Error('Time is left');
+  autoMove(match, 0);
+}));
+
+router.post('/next', authMiddleware, (req, res) => act(req, res, (match) => continueMatch(match)));
+
+router.post('/leave', authMiddleware, (req, res) => act(req, res, (match) => forfeit(match)));
 
 export default router;

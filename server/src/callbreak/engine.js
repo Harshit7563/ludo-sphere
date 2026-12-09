@@ -2,11 +2,15 @@ import crypto from 'crypto';
 
 const SUITS = ['S', 'H', 'D', 'C'];
 const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
-const SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3 };
+const SUIT_ORDER = { S: 0, D: 1, C: 2, H: 3 };
 const SYMBOL = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const SEATS = [0, 1, 2, 3];
 
 export const MIN_CALL = 1;
-export const MAX_CALL = 8;
+export const MAX_CALL = 13;
+export const TURN_MS = 12000;
+export const ROUND_OPTIONS = [1, 3, 5, 8];
+export const DEFAULT_ROUNDS = 5;
 
 function rankValue(rank) {
   return RANKS.indexOf(rank) + 2;
@@ -16,12 +20,7 @@ export function createDeck() {
   const deck = [];
   for (const suit of SUITS) {
     for (const rank of RANKS) {
-      deck.push({
-        id: `${suit}${rank}`,
-        suit,
-        rank,
-        value: rankValue(rank),
-      });
+      deck.push({ id: `${suit}${rank}`, suit, rank, value: rankValue(rank) });
     }
   }
   return deck;
@@ -50,9 +49,14 @@ export function sortHand(hand) {
   return hand.slice().sort((a, b) => SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit] || b.value - a.value);
 }
 
+export function nextSeat(match, seat) {
+  return match?.antiClockwise ? (seat + 3) % 4 : (seat + 1) % 4;
+}
+
 export function scoreTenths(bid, tricks) {
-  if (tricks >= bid) return bid * 10 + (tricks - bid);
-  return -bid * 10;
+  if (tricks < bid) return -bid * 10;
+  if (bid >= 8) return 130;
+  return bid * 10 + (tricks - bid);
 }
 
 export function formatTenths(tenths) {
@@ -66,14 +70,50 @@ export function formatTenths(tenths) {
 
 function pushLog(match, line) {
   match.log.push(line);
-  if (match.log.length > 24) match.log.splice(0, match.log.length - 24);
+  if (match.log.length > 40) match.log.splice(0, match.log.length - 40);
+}
+
+function handOk(hand) {
+  const spade = hand.some((card) => card.suit === 'S');
+  const face = hand.some((card) => card.value >= 11);
+  return spade && face;
+}
+
+function winningPlay(trick) {
+  const seat = trickWinner(trick);
+  return trick.find((play) => play.seat === seat);
 }
 
 export function legalCards(hand, trick) {
   if (!trick.length) return hand.slice();
   const lead = trick[0].card.suit;
   const follow = hand.filter((card) => card.suit === lead);
-  return follow.length ? follow : hand.slice();
+  const best = winningPlay(trick).card;
+
+  if (follow.length) {
+    if (best.suit !== lead) return follow;
+    const higher = follow.filter((card) => card.value > best.value);
+    return higher.length ? higher : follow;
+  }
+
+  const spades = hand.filter((card) => card.suit === 'S');
+  if (!spades.length) return hand.slice();
+  if (best.suit === 'S') {
+    const higher = spades.filter((card) => card.value > best.value);
+    return higher.length ? higher : spades;
+  }
+  return spades;
+}
+
+export function playRule(hand, trick) {
+  if (!trick.length) return 'lead';
+  const lead = trick[0].card.suit;
+  const follow = hand.filter((card) => card.suit === lead);
+  const legal = legalCards(hand, trick);
+  if (follow.length) return legal.length < follow.length ? 'must-beat' : 'follow';
+  const spades = hand.filter((card) => card.suit === 'S');
+  if (!spades.length) return 'discard';
+  return legal.length < spades.length ? 'overtrump' : 'trump';
 }
 
 function beats(card, best, leadSuit) {
@@ -97,8 +137,7 @@ export function trickWinner(trick) {
 
 function currentlyWins(card, trick) {
   if (!trick.length) return true;
-  const winnerSeat = trickWinner(trick);
-  const best = trick.find((play) => play.seat === winnerSeat).card;
+  const best = winningPlay(trick).card;
   return beats(card, best, trick[0].card.suit);
 }
 
@@ -160,12 +199,74 @@ export function choosePlay(match, seat) {
   return lowest(side.length ? side : pool);
 }
 
-function finishMatch(match) {
+function armTimer(match) {
+  const waiting = match.turn === 0 && (match.phase === 'bidding' || match.phase === 'playing');
+  match.turnDeadline = waiting ? Date.now() + TURN_MS : null;
+}
+
+function ensureMatch(match) {
+  if (!Array.isArray(match.totals)) match.totals = [0, 0, 0, 0];
+  if (!Array.isArray(match.history)) match.history = [];
+  if (!match.round) match.round = 1;
+  if (!match.roundsTotal) match.roundsTotal = 1;
+  if (!Array.isArray(match.log)) match.log = [];
+  return match;
+}
+
+function dealRound(match) {
+  let hands = null;
+  let tries = 0;
+  do {
+    tries += 1;
+    const deck = shuffle(createDeck());
+    hands = [[], [], [], []];
+    let seat = nextSeat(match, match.dealer);
+    for (let i = 0; i < deck.length; i += 1) {
+      hands[seat].push(deck[i]);
+      seat = nextSeat(match, seat);
+    }
+  } while (hands.some((hand) => !handOk(hand)) && tries < 40);
+
+  match.hands = hands;
+  match.bids = [null, null, null, null];
+  match.tricks = [0, 0, 0, 0];
+  match.tricksPlayed = 0;
+  match.trick = [];
+  match.lastTrick = null;
+  match.roundScores = null;
+  match.phase = 'bidding';
+  match.firstBidder = nextSeat(match, match.dealer);
+  match.turn = match.firstBidder;
+  armTimer(match);
+  if (tries > 1) pushLog(match, 'A hand had no spade or face card. Dealt again.');
+  const label = match.tieBreak ? 'Tie-break' : `Round ${match.round}/${match.roundsTotal}`;
+  pushLog(match, `${label}. ${match.players[match.dealer].name} deals. Spades are trump.`);
+}
+
+function leadersOf(scores, pool) {
+  const best = Math.max(...pool.map((seat) => scores[seat]));
+  return pool.filter((seat) => scores[seat] === best);
+}
+
+function judge(match) {
+  if (match.round < match.roundsTotal) return { done: false, kind: 'next' };
+  if (match.tieBreak) {
+    const pool = match.tieLeaders?.length ? match.tieLeaders : SEATS;
+    const last = match.history[match.history.length - 1].scores;
+    return { done: true, leaders: leadersOf(last, pool) };
+  }
+  let leaders = leadersOf(match.totals, SEATS);
+  if (leaders.length === 1) return { done: true, leaders };
+  const last = match.history[match.history.length - 1].scores;
+  leaders = leadersOf(last, leaders);
+  if (leaders.length === 1) return { done: true, leaders };
+  return { done: false, kind: 'tiebreak', leaders };
+}
+
+function closeMatch(match, leaders) {
   match.phase = 'finished';
   match.turn = null;
-  match.scores = match.bids.map((bid, seat) => scoreTenths(bid, match.tricks[seat]));
-  const best = Math.max(...match.scores);
-  const leaders = match.scores.map((score, seat) => (score === best ? seat : -1)).filter((seat) => seat >= 0);
+  match.turnDeadline = null;
   const youWon = leaders.length === 1 && leaders[0] === 0;
   const tiedForWin = leaders.includes(0) && leaders.length > 1;
   match.result = {
@@ -176,11 +277,28 @@ function finishMatch(match) {
     winnerName: leaders.length === 1 ? match.players[leaders[0]].name : null,
     payout: 0,
   };
-  const winnerLabel = match.result.winnerName ? `${match.result.winnerName} tops the table` : 'Top score is tied';
-  pushLog(match, `Hand over. ${winnerLabel}.`);
+  const winnerLabel = match.result.winnerName ? `${match.result.winnerName} wins the match` : 'Top score is tied';
+  pushLog(match, `Match over. ${winnerLabel}.`);
+}
+
+function finishRound(match) {
+  const scores = match.bids.map((bid, seat) => scoreTenths(bid, match.tricks[seat]));
+  match.roundScores = scores;
+  match.totals = match.totals.map((total, seat) => total + scores[seat]);
+  match.history.push({
+    round: match.round,
+    bids: match.bids.slice(),
+    tricks: match.tricks.slice(),
+    scores,
+  });
+  match.phase = 'roundEnd';
+  match.turn = null;
+  match.turnDeadline = null;
+  pushLog(match, `Round ${match.round} over.`);
 }
 
 export function placeBid(match, seat, bid) {
+  ensureMatch(match);
   if (match.phase !== 'bidding') throw new Error('Bidding is closed');
   if (match.turn !== seat) throw new Error('Wait for your turn to call');
   const call = Number(bid);
@@ -193,19 +311,22 @@ export function placeBid(match, seat, bid) {
     match.phase = 'playing';
     match.turn = match.firstBidder;
     pushLog(match, `${match.players[match.firstBidder].name} leads`);
+    armTimer(match);
     return;
   }
-  match.turn = (seat + 1) % 4;
+  match.turn = nextSeat(match, seat);
+  armTimer(match);
 }
 
 export function playCard(match, seat, cardId) {
+  ensureMatch(match);
   if (match.phase !== 'playing') throw new Error('Cards are not in play');
   if (match.turn !== seat) throw new Error('Wait for your turn');
   const hand = match.hands[seat];
   const legal = legalCards(hand, match.trick);
   const card = legal.find((item) => item.id === cardId);
   if (!card) {
-    if (hand.some((item) => item.id === cardId)) throw new Error('Follow suit');
+    if (hand.some((item) => item.id === cardId)) throw new Error('That card cannot be played');
     throw new Error('That card is not in your hand');
   }
 
@@ -214,7 +335,8 @@ export function playCard(match, seat, cardId) {
   pushLog(match, `${match.players[seat].name} played ${card.rank}${SYMBOL[card.suit]}`);
 
   if (match.trick.length < 4) {
-    match.turn = (seat + 1) % 4;
+    match.turn = nextSeat(match, seat);
+    armTimer(match);
     return;
   }
 
@@ -229,42 +351,106 @@ export function playCard(match, seat, cardId) {
   match.trick = [];
 
   if (match.tricksPlayed === 13) {
-    finishMatch(match);
+    finishRound(match);
     return;
   }
   match.turn = winner;
+  armTimer(match);
+}
+
+export function autoMove(match, seat) {
+  ensureMatch(match);
+  pushLog(match, `${match.players[seat].name} timed out`);
+  if (match.phase === 'bidding') {
+    placeBid(match, seat, chooseBid(match.hands[seat]));
+    return;
+  }
+  if (match.phase === 'playing') {
+    const legal = legalCards(match.hands[seat], match.trick);
+    playCard(match, seat, lowest(legal).id);
+  }
+}
+
+export function stepBot(match) {
+  ensureMatch(match);
+  if (match.phase !== 'bidding' && match.phase !== 'playing') return false;
+  if (match.turn == null || match.turn === 0) return false;
+  if (match.phase === 'bidding') placeBid(match, match.turn, chooseBid(match.hands[match.turn]));
+  else playCard(match, match.turn, choosePlay(match, match.turn).id);
+  return true;
 }
 
 export function advanceBots(match) {
   let guard = 0;
-  while (match.phase !== 'finished' && match.turn !== 0 && guard < 80) {
+  while (stepBot(match)) {
     guard += 1;
-    if (match.phase === 'bidding') {
-      placeBid(match, match.turn, chooseBid(match.hands[match.turn]));
-      continue;
-    }
-    const card = choosePlay(match, match.turn);
-    playCard(match, match.turn, card.id);
+    if (guard > 80) throw new Error('Call Break could not continue');
   }
-  if (guard >= 80) throw new Error('Call Break could not continue');
 }
 
-export function createMatch({ id, betAmount, winPayout, youName, opponentNames }) {
-  const deck = shuffle(createDeck());
-  const hands = [[], [], [], []];
-  for (let i = 0; i < deck.length; i += 1) hands[i % 4].push(deck[i]);
+export function continueMatch(match) {
+  ensureMatch(match);
+  if (match.phase !== 'roundEnd') throw new Error('This round is still going');
+  const decision = judge(match);
+  if (decision.done) {
+    closeMatch(match, decision.leaders);
+    return;
+  }
+  if (decision.kind === 'tiebreak') {
+    match.tieBreak = true;
+    match.tieLeaders = decision.leaders;
+  }
+  match.round += 1;
+  match.dealer = nextSeat(match, match.dealer);
+  dealRound(match);
+}
 
+export function forfeit(match) {
+  ensureMatch(match);
+  if (match.phase === 'finished') return;
+  match.phase = 'finished';
+  match.turn = null;
+  match.turnDeadline = null;
+  match.forfeited = true;
+  match.result = {
+    youWon: false,
+    tiedForWin: false,
+    outcome: 'loss',
+    winnerSeat: null,
+    winnerName: null,
+    forfeited: true,
+    payout: 0,
+  };
+  pushLog(match, 'You left the table. The entry stays lost.');
+}
+
+export function peekContinue(match) {
+  if (match.phase !== 'roundEnd') return null;
+  const decision = judge(match);
+  if (decision.done) return 'finish';
+  if (decision.kind === 'tiebreak') return 'tiebreak';
+  return 'next';
+}
+
+export function createMatch({ id, betAmount, winPayout, youName, opponentNames, rounds }) {
+  const roundsTotal = ROUND_OPTIONS.includes(Number(rounds)) ? Number(rounds) : DEFAULT_ROUNDS;
   const dealer = crypto.randomInt(0, 4);
-  const firstBidder = (dealer + 1) % 4;
   const match = {
+    version: 2,
+    antiClockwise: true,
     id,
     betAmount,
     winPayout,
+    roundsTotal,
+    round: 1,
     dealer,
-    firstBidder,
-    turn: firstBidder,
+    totals: [0, 0, 0, 0],
+    history: [],
+    tieBreak: false,
+    tieLeaders: null,
+    turn: null,
     phase: 'bidding',
-    hands,
+    hands: [[], [], [], []],
     bids: [null, null, null, null],
     tricks: [0, 0, 0, 0],
     tricksPlayed: 0,
@@ -276,36 +462,54 @@ export function createMatch({ id, betAmount, winPayout, youName, opponentNames }
       { name: opponentNames[1] },
       { name: opponentNames[2] },
     ],
-    scores: null,
     result: null,
     settled: betAmount <= 0,
     log: [],
   };
-  pushLog(match, `${match.players[dealer].name} deals. Spades are trump.`);
-  advanceBots(match);
+  dealRound(match);
   return match;
 }
 
+const RULE_HINT = {
+  lead: 'Your lead. Play any card.',
+  follow: 'Follow suit.',
+  'must-beat': 'You must play a higher card.',
+  trump: 'No suit. A spade is required.',
+  overtrump: 'Play a higher spade.',
+  discard: 'No suit and no spade. Any card.',
+};
+
 export function publicState(match) {
-  const yourHand = sortHand(match.hands[0]).map(presentCard);
+  ensureMatch(match);
+  const yourHand = sortHand(match.hands?.[0] || []).map(presentCard);
+  const onYou = (match.phase === 'playing' || match.phase === 'bidding') && match.turn === 0;
   const legalIds = match.phase === 'playing' && match.turn === 0
     ? legalCards(match.hands[0], match.trick).map((card) => card.id)
     : [];
+  const rule = match.phase === 'playing' && match.turn === 0 ? playRule(match.hands[0], match.trick) : null;
 
   return {
     id: match.id,
+    version: match.version || 1,
     phase: match.phase,
     betAmount: match.betAmount,
     winPayout: match.winPayout,
     turn: match.turn,
     dealer: match.dealer,
+    round: match.round,
+    roundsTotal: match.roundsTotal,
+    tieBreak: !!match.tieBreak,
+    continueAs: peekContinue(match),
     tricksPlayed: match.tricksPlayed,
-    trickNumber: match.phase === 'finished' ? 13 : Math.min(13, match.tricksPlayed + 1),
-    leadSuit: match.trick[0]?.card.suit || null,
-    leadSymbol: match.trick[0] ? SYMBOL[match.trick[0].card.suit] : null,
+    trickNumber: match.phase === 'bidding' ? 0 : Math.min(13, (match.tricksPlayed || 0) + (match.phase === 'playing' ? 1 : 0)),
+    leadSuit: match.trick?.[0]?.card.suit || null,
+    leadSymbol: match.trick?.[0] ? SYMBOL[match.trick[0].card.suit] : null,
     yourHand,
     legalCardIds: legalIds,
-    trick: match.trick.map((play) => ({ seat: play.seat, card: presentCard(play.card) })),
+    rule,
+    ruleHint: rule ? RULE_HINT[rule] : null,
+    turnLeftMs: match.turnDeadline ? Math.max(0, match.turnDeadline - Date.now()) : null,
+    trick: (match.trick || []).map((play) => ({ seat: play.seat, card: presentCard(play.card) })),
     lastTrick: match.lastTrick
       ? {
           winnerSeat: match.lastTrick.winnerSeat,
@@ -318,10 +522,22 @@ export function publicState(match) {
       name: player.name,
       isYou: seat === 0,
       isTurn: match.turn === seat,
+      isDealer: match.dealer === seat,
       bid: match.bids[seat],
       tricks: match.tricks[seat],
-      cardsLeft: match.hands[seat].length,
-      score: match.scores ? formatTenths(match.scores[seat]) : null,
+      cardsLeft: match.hands?.[seat]?.length || 0,
+      total: formatTenths(match.totals[seat] || 0),
+      roundScore: match.roundScores ? formatTenths(match.roundScores[seat]) : null,
+    })),
+    totals: match.totals.map((score) => formatTenths(score)),
+    history: match.history.map((round) => ({
+      round: round.round,
+      rows: round.bids.map((bid, seat) => ({
+        seat,
+        bid,
+        tricks: round.tricks[seat],
+        score: formatTenths(round.scores[seat]),
+      })),
     })),
     result: match.result,
     log: match.log.slice(-8),
