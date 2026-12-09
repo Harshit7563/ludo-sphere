@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'ludo_sound_enabled';
 
-/** @typedef {'diceRoll'|'diceLand'|'tokenHop'|'capture'|'turnMine'|'turnOther'|'gameStart'|'win'|'lose'|'ready'|'uiTap'|'chat'|'emoji'|'aviatorBet'|'aviatorCash'|'aviatorCrash'|'aviatorOpen'} SoundId */
+/** @typedef {'diceRoll'|'diceLand'|'tokenHop'|'capture'|'turnMine'|'turnOther'|'gameStart'|'win'|'lose'|'ready'|'uiTap'|'chat'|'emoji'|'aviatorBet'|'aviatorCash'|'aviatorCrash'|'aviatorOpen'|'cardShuffle'|'cardTap'|'cardPlace'|'cardPick'|'cardDrop'} SoundId */
 
 class SoundEngine {
   constructor() {
@@ -444,6 +444,75 @@ class SoundEngine {
             ...this.tone(784, t0 + 0.08, 0.14, { volume: 0.05 * vol, type: 'triangle' }),
           ],
           t0,
+        );
+        break;
+
+      case 'cardShuffle': {
+        const nodes = [
+          ...this.noise(t0, 1.85, { volume: 0.035 * vol, filterFreq: 1100, type: 'bandpass' }),
+        ];
+        for (let i = 0; i < 26; i += 1) {
+          const t = t0 + i * 0.072;
+          nodes.push(
+            ...this.noise(t, 0.04 + (i % 4) * 0.008, {
+              volume: (0.05 + (i % 5) * 0.008) * vol,
+              filterFreq: 1600 + (i % 7) * 380,
+              type: i % 2 ? 'highpass' : 'bandpass',
+            }),
+          );
+        }
+        this.connectOut(nodes, t0, 0.94, 0.06);
+        break;
+      }
+
+      case 'cardTap':
+        this.connectOut(
+          [
+            ...this.noise(t0, 0.03, { volume: 0.1 * vol, filterFreq: 4600, type: 'highpass' }),
+            ...this.tone(1680, t0, 0.02, { volume: 0.03 * vol, type: 'triangle', attack: 0.001 }),
+          ],
+          t0,
+          0.96,
+          0.04,
+        );
+        break;
+
+      case 'cardPlace':
+        this.connectOut(
+          [
+            ...this.noise(t0, 0.07, { volume: 0.11 * vol, filterFreq: 820, type: 'lowpass' }),
+            ...this.noise(t0, 0.035, { volume: 0.05 * vol, filterFreq: 2600, type: 'highpass' }),
+            ...this.tone(128, t0, 0.05, { volume: 0.05 * vol, type: 'sine', attack: 0.002 }),
+          ],
+          t0,
+          0.9,
+          0.1,
+        );
+        break;
+
+      case 'cardPick':
+        this.connectOut(
+          [
+            ...this.noise(t0, 0.045, { volume: 0.06 * vol, filterFreq: 1700, type: 'bandpass' }),
+            ...this.noise(t0 + 0.04, 0.055, { volume: 0.07 * vol, filterFreq: 3400, type: 'highpass' }),
+            ...this.noise(t0 + 0.09, 0.04, { volume: 0.045 * vol, filterFreq: 2200, type: 'bandpass' }),
+          ],
+          t0,
+          0.93,
+          0.07,
+        );
+        break;
+
+      case 'cardDrop':
+        this.connectOut(
+          [
+            ...this.noise(t0, 0.09, { volume: 0.12 * vol, filterFreq: 640, type: 'lowpass' }),
+            ...this.tone(96, t0, 0.08, { volume: 0.06 * vol, type: 'sine', attack: 0.002 }),
+            ...this.noise(t0 + 0.025, 0.04, { volume: 0.04 * vol, filterFreq: 1900, type: 'highpass' }),
+          ],
+          t0,
+          0.88,
+          0.12,
         );
         break;
 

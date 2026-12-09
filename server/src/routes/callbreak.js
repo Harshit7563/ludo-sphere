@@ -9,6 +9,7 @@ import {
   MIN_CALL,
   MAX_CALL,
   TURN_MS,
+  PLAY_MS,
   createMatch,
   placeBid,
   playCard,
@@ -167,6 +168,7 @@ router.get('/config', authMiddleware, async (req, res) => {
       roundsOptions: ROUND_OPTIONS,
       defaultRounds: DEFAULT_ROUNDS,
       turnMs: TURN_MS,
+      playMs: PLAY_MS,
       ...wallet,
       match: row ? publicState(row.state) : null,
     });
@@ -321,7 +323,8 @@ router.post('/timeout', authMiddleware, (req, res) => act(req, res, (match) => {
   if (match.turn !== 0) throw new Error('Not your turn');
   if (match.phase !== 'bidding' && match.phase !== 'playing') throw new Error('Nothing to play');
   if (!match.turnDeadline || Date.now() + 2000 < match.turnDeadline) throw new Error('Time is left');
-  autoMove(match, 0);
+  if (match.phase === 'playing') forfeit(match, 'timeout');
+  else autoMove(match, 0);
 }));
 
 router.post('/next', authMiddleware, (req, res) => act(req, res, (match) => continueMatch(match)));

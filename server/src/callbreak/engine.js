@@ -9,6 +9,7 @@ const SEATS = [0, 1, 2, 3];
 export const MIN_CALL = 1;
 export const MAX_CALL = 13;
 export const TURN_MS = 12000;
+export const PLAY_MS = 30000;
 export const DEAL_MS = 7800;
 export const ROUND_OPTIONS = [1, 3, 5, 8];
 export const DEFAULT_ROUNDS = 5;
@@ -206,7 +207,8 @@ export function choosePlay(match, seat) {
 
 function armTimer(match) {
   const waiting = match.turn === 0 && (match.phase === 'bidding' || match.phase === 'playing');
-  match.turnDeadline = waiting ? Date.now() + TURN_MS : null;
+  const limit = match.phase === 'playing' ? PLAY_MS : TURN_MS;
+  match.turnDeadline = waiting ? Date.now() + limit : null;
 }
 
 function ensureMatch(match) {
@@ -422,9 +424,10 @@ export function continueMatch(match) {
   dealRound(match);
 }
 
-export function forfeit(match) {
+export function forfeit(match, reason = 'leave') {
   ensureMatch(match);
   if (match.phase === 'finished') return;
+  const timedOut = reason === 'timeout';
   match.phase = 'finished';
   match.turn = null;
   match.turnDeadline = null;
@@ -436,9 +439,12 @@ export function forfeit(match) {
     winnerSeat: null,
     winnerName: null,
     forfeited: true,
+    timedOut,
     payout: 0,
   };
-  pushLog(match, 'You left the table. The entry stays lost.');
+  pushLog(match, timedOut
+    ? 'No card in 30 seconds. You are out of the game.'
+    : 'You left the table. The entry stays lost.');
 }
 
 export function peekContinue(match) {

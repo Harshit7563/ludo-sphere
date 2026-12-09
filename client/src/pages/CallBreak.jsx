@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import SubPageShell from '../components/SubPageShell';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
+import { soundEngine } from '../audio/soundEngine';
+import GameSoundToggle from '../components/GameSoundToggle';
 
 const RULE_COPY = {
   lead: 'Your lead',
@@ -82,11 +84,11 @@ function PremiumShuffle({ dealer }) {
   );
 }
 
-function Seat({ player, seconds }) {
+function Seat({ player, seconds, taking }) {
   const initial = (player.name || '?').trim().charAt(0).toUpperCase();
   const bid = player.bid == null ? '–' : player.bid;
   return (
-    <div className={`cb-seat${player.isTurn ? ' is-turn' : ''}${player.isDealer ? ' is-dealer' : ''}`}>
+    <div className={`cb-seat${player.isTurn ? ' is-turn' : ''}${player.isDealer ? ' is-dealer' : ''}${taking ? ' is-taking' : ''}`}>
       <span className="cb-avatar" aria-hidden>{initial}</span>
       <span className="cb-seat-name">{player.name}</span>
       <span className="cb-pips">
@@ -94,31 +96,57 @@ function Seat({ player, seconds }) {
         <span>{bid}</span>
       </span>
       <span className="cb-seat-total">{player.total}</span>
-      {player.isTurn && seconds != null && <span className="cb-seconds">{seconds}</span>}
+      {player.isTurn && seconds != null && <span className={`cb-seconds${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
     </div>
   );
 }
 
+function pointsLabel(score) {
+  const text = score == null || score === '' ? '0' : String(score);
+  if (text.startsWith('-') || text === '0') return text;
+  return `+${text}`;
+}
+
 function ScoreSheet({ match, onContinue, busy, finalView }) {
   const rounds = match.history || [];
+  const latest = rounds[rounds.length - 1];
+  const players = [...(match.players || [])].sort((a, b) => {
+    if (finalView) return Number(b.total) - Number(a.total);
+    if (a.isYou) return -1;
+    if (b.isYou) return 1;
+    return a.seat - b.seat;
+  });
+  const best = players.reduce((max, player) => Math.max(max, Number(player.total)), Number.NEGATIVE_INFINITY);
+  const loneLeader = players.filter((player) => Number(player.total) === best).length === 1;
   return (
     <div className="cb-sheet">
-      <p className="cb-sheet-kicker">{finalView ? 'Match score' : match.tieBreak ? 'Tie-break' : `Round ${match.round}`}</p>
-      <div className="cb-sheet-table">
-        <div className="cb-sheet-row cb-sheet-head">
-          <span>Player</span>
-          {rounds.map((round) => <span key={round.round}>R{round.round}</span>)}
-          <span>Total</span>
-        </div>
-        {match.players.map((player) => (
-          <div key={player.seat} className={`cb-sheet-row${player.isYou ? ' is-you' : ''}`}>
-            <span>{player.isYou ? 'You' : player.name}</span>
-            {rounds.map((round) => (
-              <span key={round.round}>{round.rows.find((row) => row.seat === player.seat)?.score}</span>
-            ))}
-            <strong>{player.total}</strong>
-          </div>
-        ))}
+      <p className="cb-sheet-kicker">{finalView ? 'Points' : match.tieBreak ? 'Tie-break points' : `Round ${match.round} points`}</p>
+      <div className="cb-score-list">
+        {players.map((player) => {
+          const row = latest?.rows.find((item) => item.seat === player.seat);
+          const leading = !finalView && loneLeader && Number(player.total) === best;
+          const winner = finalView && match.result?.winnerSeat === player.seat;
+          return (
+            <div key={player.seat} className={`cb-score${player.isYou ? ' is-you' : ''}${winner ? ' is-winner' : ''}`}>
+              <div className="cb-score-top">
+                <span>{player.isYou ? 'You' : player.name}{winner ? ' · Won' : ''}</span>
+                <strong>{player.total} pts</strong>
+              </div>
+              {row && (
+                <p>Bid {row.bid} · tricks {row.tricks} · made {pointsLabel(row.score)}</p>
+              )}
+              {finalView && rounds.length > 0 && (
+                <div className="cb-score-rounds">
+                  {rounds.map((round) => {
+                    const item = round.rows.find((entry) => entry.seat === player.seat);
+                    return <span key={round.round}>R{round.round} {pointsLabel(item?.score)}</span>;
+                  })}
+                </div>
+              )}
+              {!finalView && leading && <em>Leading</em>}
+            </div>
+          );
+        })}
       </div>
       {!finalView && (
         <button type="button" className="cb-start" disabled={busy} onClick={onContinue}>
@@ -143,9 +171,14 @@ export default function CallBreak() {
   const [freshHand, setFreshHand] = useState(false);
   const [tableCards, setTableCards] = useState([]);
   const [thrownKey, setThrownKey] = useState('');
+  const [collectSeat, setCollectSeat] = useState(null);
+  const [holdingTrick, setHoldingTrick] = useState(false);
   const runRef = useRef(null);
   const prevPhase = useRef(null);
   const trickLen = useRef(0);
+  const holdTrick = useRef(false);
+  const latestTrick = useRef([]);
+  const collectTimers = useRef({ land: 0, done: 0 });
 
   const load = useCallback(async () => {
     const cfg = await api('/callbreak/config');
@@ -197,21 +230,54 @@ export default function CallBreak() {
     return undefined;
   }, [match?.phase]);
 
-  useEffect(() => {
+  latestTrick.current = match?.trick || [];
+
+  useLayoutEffect(() => {
     if (!match || match.phase === 'dealing' || match.phase === 'bidding') {
-      trickLen.current = 0;
-      setTableCards([]);
+      window.clearTimeout(collectTimers.current.land);
+      window.clearTimeout(collectTimers.current.done);
+      if (holdTrick.current || trickLen.current !== 0) {
+        holdTrick.current = false;
+        trickLen.current = 0;
+        setHoldingTrick(false);
+        setCollectSeat(null);
+        setTableCards([]);
+      }
       return undefined;
     }
     const trick = match.trick || [];
-    if (trick.length === 0 && trickLen.current > 0 && match.lastTrick?.cards?.length === 4) {
+    if (!holdTrick.current && trick.length === 0 && trickLen.current > 0 && match.lastTrick?.cards?.length === 4) {
       const cards = match.lastTrick.cards;
       const last = cards[cards.length - 1];
+      const winner = match.lastTrick.winnerSeat;
       setTableCards(cards);
       setThrownKey(`${last.seat}-${last.card.id}`);
+      setCollectSeat(null);
+      setHoldingTrick(true);
       trickLen.current = 0;
-      const timer = setTimeout(() => setTableCards([]), 560);
-      return () => clearTimeout(timer);
+      holdTrick.current = true;
+      window.clearTimeout(collectTimers.current.land);
+      window.clearTimeout(collectTimers.current.done);
+      collectTimers.current.land = window.setTimeout(() => setCollectSeat(winner), 500);
+      collectTimers.current.done = window.setTimeout(() => {
+        holdTrick.current = false;
+        setHoldingTrick(false);
+        setCollectSeat(null);
+        const pending = latestTrick.current || [];
+        trickLen.current = pending.length;
+        setTableCards(pending);
+        if (pending.length === 1) {
+          const card = pending[0];
+          setThrownKey(`${card.seat}-${card.card.id}`);
+        } else {
+          setThrownKey('');
+        }
+      }, 1160);
+      return undefined;
+    }
+    if (holdTrick.current) {
+      trickLen.current = trick.length;
+      return undefined;
     }
     if (trick.length > trickLen.current && (trickLen.current > 0 || trick.length === 1)) {
       const last = trick[trick.length - 1];
@@ -221,6 +287,29 @@ export default function CallBreak() {
     setTableCards(trick);
     return undefined;
   }, [match?.phase, match?.trick, match?.lastTrick]);
+
+  useEffect(() => () => {
+    window.clearTimeout(collectTimers.current.land);
+    window.clearTimeout(collectTimers.current.done);
+  }, []);
+
+  useEffect(() => {
+    if (match?.phase !== 'dealing') return undefined;
+    soundEngine.play('cardShuffle');
+  }, [match?.id, match?.round, match?.phase]);
+
+  useEffect(() => {
+    if (!thrownKey) return undefined;
+    const timer = setTimeout(() => soundEngine.play('cardPlace'), 260);
+    return () => clearTimeout(timer);
+  }, [thrownKey]);
+
+  useEffect(() => {
+    if (collectSeat == null) return undefined;
+    soundEngine.play('cardPick');
+    const timer = setTimeout(() => soundEngine.play('cardDrop'), 420);
+    return () => clearTimeout(timer);
+  }, [collectSeat]);
 
   useEffect(() => {
     if (match?.phase !== 'dealing') return undefined;
@@ -266,17 +355,35 @@ export default function CallBreak() {
     return () => clearInterval(timer);
   }, [match?.id, match?.phase, match?.turn, match?.turnLeftMs, match?.tricksPlayed, match?.round]);
 
-  const start = () => run('/callbreak/start', { betAmount, rounds });
+  useEffect(() => {
+    if (holdingTrick || !match || match.phase !== 'playing' || match.turn !== 0) return undefined;
+    if (match.yourHand?.length !== 1) return undefined;
+    const card = match.yourHand[0];
+    if (!match.legalCardIds?.includes(card.id)) return undefined;
+    const timer = setTimeout(() => {
+      runRef.current?.('/callbreak/play', { cardId: card.id }, true);
+    }, 420);
+    return () => clearTimeout(timer);
+  }, [holdingTrick, match]);
+
+  const start = () => {
+    soundEngine.unlock();
+    run('/callbreak/start', { betAmount, rounds });
+  };
   const confirmBid = () => {
     if (bidPick == null) return;
     run('/callbreak/bid', { bid: bidPick }).then(() => setBidPick(null));
   };
-  const playCard = (cardId) => run('/callbreak/play', { cardId });
+  const playCard = (cardId) => {
+    soundEngine.unlock();
+    soundEngine.play('cardTap');
+    run('/callbreak/play', { cardId });
+  };
 
   const you = match?.players?.find((player) => player.isYou);
   const seat = (id) => match?.players?.find((player) => player.seat === id);
   const yourTurn = match && match.turn === 0 && (match.phase === 'bidding' || match.phase === 'playing');
-  const canPlay = match?.phase === 'playing' && yourTurn;
+  const canPlay = match?.phase === 'playing' && yourTurn && !holdingTrick;
   const prize = payoutFor(betAmount, config);
   const calls = [];
   const minCall = config?.minCall || 1;
@@ -286,7 +393,10 @@ export default function CallBreak() {
 
   let resultTitle = 'Match complete';
   let resultCopy = 'Highest total takes the table.';
-  if (match?.result?.forfeited) {
+  if (match?.result?.timedOut) {
+    resultTitle = 'You are out';
+    resultCopy = '30 seconds passed and no card was played. You are out of this game.';
+  } else if (match?.result?.forfeited) {
     resultTitle = 'You left the table';
     resultCopy = match.betAmount > 0 ? `${rupee(match.betAmount)} entry stays lost` : 'Practice match closed.';
   } else if (match?.result?.outcome === 'win') {
@@ -302,7 +412,7 @@ export default function CallBreak() {
 
   return (
     <SubPageShell title="Call Break" className="page-callbreak">
-      <div className="cb-shell">
+      <div className="cb-shell" onPointerDown={() => soundEngine.unlock()}>
         {error && <p className="cb-error">{error}</p>}
 
         {!match && (
@@ -371,17 +481,18 @@ export default function CallBreak() {
               <span>{match.tieBreak ? 'Tie-break' : `Round ${match.round}/${match.roundsTotal}`}</span>
               <span className="cb-trump">♠ Trump</span>
               <span>{yourTurn && seconds != null ? `${seconds}s` : match.betAmount > 0 ? rupee(match.betAmount) : 'Practice'}</span>
+              <GameSoundToggle className="cb-sound" />
             </div>
 
             <div className="cb-felt">
               <span className="cb-watermark" aria-hidden>♠</span>
-              {seat(2) && <div className="cb-pos cb-pos-top"><Seat player={seat(2)} seconds={seconds} /></div>}
-              {seat(1) && <div className="cb-pos cb-pos-left"><Seat player={seat(1)} seconds={seconds} /></div>}
-              {seat(3) && <div className="cb-pos cb-pos-right"><Seat player={seat(3)} seconds={seconds} /></div>}
+              {seat(2) && <div className="cb-pos cb-pos-top"><Seat player={seat(2)} seconds={seconds} taking={collectSeat === 2} /></div>}
+              {seat(1) && <div className="cb-pos cb-pos-left"><Seat player={seat(1)} seconds={seconds} taking={collectSeat === 1} /></div>}
+              {seat(3) && <div className="cb-pos cb-pos-right"><Seat player={seat(3)} seconds={seconds} taking={collectSeat === 3} /></div>}
 
               {match.phase === 'dealing' && <PremiumShuffle dealer={match.dealer} />}
 
-              <div className="cb-trick">
+              <div className={`cb-trick${collectSeat != null ? ` is-collect is-collect-${collectSeat}` : ''}`}>
                 {tableCards.length === 0 && match.phase === 'playing' && (
                   <span className="cb-trick-empty">{yourTurn ? 'Your lead' : 'Waiting'}</span>
                 )}
@@ -393,7 +504,9 @@ export default function CallBreak() {
                   return (
                     <div key={key} className={`cb-trick-card cb-trick-seat-${play.seat}`}>
                       <div className={thrownKey === key ? 'cb-toss' : ''}>
-                        <PlayingCard card={play.card} small disabled />
+                        <div className={collectSeat != null ? 'cb-take' : ''}>
+                          <PlayingCard card={play.card} small disabled />
+                        </div>
                       </div>
                     </div>
                   );
@@ -422,20 +535,6 @@ export default function CallBreak() {
                 </div>
               )}
 
-              {match.phase === 'roundEnd' && (
-                <ScoreSheet match={match} busy={busy} onContinue={() => run('/callbreak/next')} />
-              )}
-
-              {match.phase === 'finished' && (
-                <div className={`cb-result cb-result--${match.result?.outcome || 'loss'}`}>
-                  <h2>{resultTitle}</h2>
-                  <p>{resultCopy}</p>
-                  <ScoreSheet match={match} finalView />
-                  <button type="button" className="cb-start" disabled={busy} onClick={start}>
-                    {busy ? 'Dealing…' : 'Play again'}
-                  </button>
-                </div>
-              )}
             </div>
 
             <p className="cb-log">
@@ -443,14 +542,14 @@ export default function CallBreak() {
             </p>
 
             {you && match.phase !== 'finished' && (
-              <div className={`cb-you${yourTurn ? ' is-turn' : ''}`}>
+              <div className={`cb-you${yourTurn ? ' is-turn' : ''}${collectSeat === 0 ? ' is-taking' : ''}`}>
                 <span>You{you.isDealer ? ' · Dealer' : ''}</span>
                 <strong>
-                  {you.bid == null ? 'Bid —' : `${you.tricks}/${you.bid}`}
+                  {you.bid == null ? 'Bid —' : `${you.tricks}/${you.bid} tricks`}
                   {' · '}
-                  {you.total}
+                  {you.total} pts
                 </strong>
-                {yourTurn && seconds != null && <em>{seconds}s</em>}
+                {yourTurn && seconds != null && <em className={seconds <= 10 ? 'is-low' : ''}>{seconds}s</em>}
               </div>
             )}
 
@@ -487,6 +586,25 @@ export default function CallBreak() {
                 <button type="button" className="cb-leave-link" onClick={() => setLeaveAsk(true)}>Leave table</button>
               )
             )}
+
+            {(match.phase === 'roundEnd' && !holdingTrick) || match.phase === 'finished' ? (
+              <div className="cb-overlay">
+                {match.phase === 'roundEnd' ? (
+                  <ScoreSheet match={match} busy={busy} onContinue={() => run('/callbreak/next')} />
+                ) : (
+                  <div className={`cb-result cb-result--${match.result?.outcome || 'loss'}${match.result?.timedOut ? ' cb-result--out' : ''}`}>
+                    <p className="cb-sheet-kicker">{match.result?.timedOut ? 'Out' : match.result?.outcome === 'win' ? 'You won' : match.result?.outcome === 'tie' ? 'Tie' : 'Result'}</p>
+                    <h2>{resultTitle}</h2>
+                    {you && <p className="cb-result-points">{you.total} points</p>}
+                    <p>{resultCopy}</p>
+                    <ScoreSheet match={match} finalView />
+                    <button type="button" className="cb-start" disabled={busy} onClick={start}>
+                      {busy ? 'Dealing…' : 'Play again'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : null}
           </section>
         )}
       </div>
