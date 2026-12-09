@@ -4182,6 +4182,10 @@ button.socket-status {
   background: rgba(255, 152, 0, 0.1);
   border-color: rgba(255, 152, 0, 0.25);
 }
+.profile-menu-item-admin {
+  border-color: rgba(255, 193, 7, 0.45);
+  background: linear-gradient(180deg, rgba(255, 193, 7, 0.16), rgba(255, 152, 0, 0.06));
+}
 .profile-menu-icon {
   flex-shrink: 0;
   width: 42px;

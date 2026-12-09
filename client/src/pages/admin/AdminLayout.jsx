@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import '../../styles/admin.css';
 
@@ -50,6 +50,10 @@ export default function AdminLayout() {
           ))}
         </nav>
         <div className="admin-sidebar-footer">
+          <Link to="/home" className="admin-nav-link admin-play-link" onClick={closeMenu}>
+            <span aria-hidden>🎮</span>
+            Open game
+          </Link>
           <p className="admin-user-email">{user?.email}</p>
           <button
             type="button"

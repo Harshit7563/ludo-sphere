@@ -50,6 +50,15 @@ export function IconMenuKyc({ className = '' }) {
   );
 }
 
+export function IconMenuAdmin({ className = '' }) {
+  return (
+    <svg className={className} width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M5 9l2.2 2.2L12 5l4.8 6.2L19 9l-1.2 9H6.2L5 9z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="currentColor" fillOpacity="0.16" />
+      <path d="M8 18h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconMenuReferral({ className = '' }) {
   return (
     <svg className={className} width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -68,6 +77,7 @@ const MENU_ICONS = {
   rewards: IconMenuRewards,
   kyc: IconMenuKyc,
   referral: IconMenuReferral,
+  admin: IconMenuAdmin,
 };
 
 export default function MenuIcon({ name, className = '' }) {

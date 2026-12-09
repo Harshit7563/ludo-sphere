@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import NavIcon from './NavIcons';
+import { useAuth } from '../context/AuthContext';
 
 const items = [
   { path: '/tournaments', icon: 'trophy', label: 'Arena' },
@@ -10,10 +11,15 @@ const items = [
 ];
 
 export default function BottomNav() {
+  const { user } = useAuth();
+  const navItems = user?.role === 'admin'
+    ? [...items, { path: '/admin', icon: 'admin', label: 'Admin' }]
+    : items;
+
   return (
     <nav className="rush-bottom-nav" aria-label="Main navigation">
       <div className="rush-bottom-bar">
-        {items.map(item => (
+        {navItems.map(item => (
           <NavLink
             key={item.path}
             to={item.path}

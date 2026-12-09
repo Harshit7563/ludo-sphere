@@ -93,7 +93,11 @@
   font-size: 0.72rem;
   color: rgba(255, 255, 255, 0.45);
   word-break: break-all;
-  margin-bottom: 10px;
+  margin: 12px 0 10px;
+}
+
+.admin-play-link {
+  margin-bottom: 4px;
 }
 
 .admin-main {

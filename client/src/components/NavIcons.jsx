@@ -60,6 +60,15 @@ export function IconRank({ className = '' }) {
   );
 }
 
+export function IconAdmin({ className = '' }) {
+  return (
+    <svg className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 9l2.5 2.4L12 4.5l5.5 6.9L20 9l-1.4 10H5.4L4 9z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" fill="currentColor" fillOpacity="0.14" />
+      <path d="M8 19h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconAccount({ className = '' }) {
   return (
     <svg className={className} width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -83,6 +92,7 @@ const ICONS = {
   wallet: IconWallet,
   rank: IconRank,
   account: IconAccount,
+  admin: IconAdmin,
 };
 
 export default function NavIcon({ name, active }) {

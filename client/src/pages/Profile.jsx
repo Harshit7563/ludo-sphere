@@ -226,6 +226,21 @@ export default function Profile() {
         </div>
       </div>
 
+      {user?.role === 'admin' && (
+        <div className="profile-section">
+          <h2>ADMIN</h2>
+          <div className="profile-menu">
+            <button type="button" className="profile-menu-item profile-menu-item-admin" onClick={() => navigate('/admin')}>
+              <span className="profile-menu-icon profile-menu-icon-gold">
+                <MenuIcon name="admin" />
+              </span>
+              <span className="profile-menu-label">Admin Panel</span>
+              <span className="profile-menu-arrow">›</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="profile-section">
         <h2>QUICK LINKS</h2>
         <div className="profile-menu">
