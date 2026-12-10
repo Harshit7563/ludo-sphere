@@ -52,5 +52,5 @@ export function getHopCellsBetween(color, fromPos, toPos) {
   return end ? [end] : [];
 }
 
-/** Per-cell dwell — tuned to match hop spring settle in BoardPawn */
-export const PAWN_HOP_MS = 1800;
+/** Per-cell dwell — a visible step, not a flick */
+export const PAWN_HOP_MS = 360;

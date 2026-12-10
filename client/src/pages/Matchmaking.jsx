@@ -45,6 +45,7 @@ export default function Matchmaking() {
   const initialMode = searchParams.get('mode') === '4p' ? '4p' : '2p';
   const is1v1Flow = initialMode === '2p';
   const [mode, setMode] = useState(initialMode);
+  const [rules, setRules] = useState('classic');
   const [entryFee, setEntryFee] = useState(0);
   const [searching, setSearching] = useState(false);
   const [searchPhase, setSearchPhase] = useState('scanning');
@@ -127,7 +128,8 @@ export default function Matchmaking() {
     setSearching(true);
     setSearchPhase('scanning');
     setMatchedOpponents([]);
-    joinMatchmaking(mode, entryFee);
+    const tableRules = mode === '4p' ? (rules === 'team' ? 'team' : 'classic') : (rules === 'quick' ? 'quick' : 'classic');
+    joinMatchmaking(mode, entryFee, tableRules);
   };
 
   const feeOptions = mode === '2p' ? build1v1Fees() : FEES_4P;
@@ -206,6 +208,40 @@ export default function Matchmaking() {
               </div>
             </div>
 
+            <div className="mm-section">
+              <h2>RULES</h2>
+              <div className="mm-mode-grid">
+                {(is1v1Flow
+                  ? [
+                    { key: 'duel', nextMode: '2p', nextRules: 'classic', label: 'Duel', sub: 'First to home' },
+                    { key: 'quick', nextMode: '2p', nextRules: 'quick', label: 'Quick', sub: '5 min points' },
+                    { key: 'classic', nextMode: '4p', nextRules: 'classic', label: 'Classic', sub: '1st 2nd 3rd' },
+                    { key: 'team', nextMode: '4p', nextRules: 'team', label: '2v2', sub: 'Partners' },
+                  ]
+                  : [
+                    { key: 'classic', nextMode: '4p', nextRules: 'classic', label: 'Classic', sub: '1st 2nd 3rd' },
+                    { key: 'team', nextMode: '4p', nextRules: 'team', label: '2v2', sub: 'Partners' },
+                  ]
+                ).map((item) => {
+                  const on = mode === item.nextMode && rules === item.nextRules;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={`mm-mode-card ${on ? 'active' : ''}`}
+                      onClick={() => {
+                        setMode(item.nextMode);
+                        setRules(item.nextRules);
+                      }}
+                    >
+                      <strong>{item.label}</strong>
+                      <span>{item.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {is1v1Flow ? prizePoolSection : null}
 
             {!is1v1Flow && (
@@ -219,6 +255,7 @@ export default function Matchmaking() {
                       className={`mm-mode-card mm-mode-${m.id} ${mode === m.id ? 'active' : ''}`}
                       onClick={() => {
                         setMode(m.id);
+                        setRules('classic');
                         if (m.id === '4p' && !FEES_4P.some((f) => f.value === entryFee)) {
                           setEntryFee(0);
                         }

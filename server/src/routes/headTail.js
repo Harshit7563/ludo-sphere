@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import crypto from 'crypto';
 import pool from '../db/pool.js';
 import { authMiddleware } from '../middleware/auth.js';
-import { getCurrentRoundState } from '../headTail/roundClock.js';
+import { getCurrentRoundState, outcomeForRound, roundIsSettled } from '../headTail/roundClock.js';
 
 const router = Router();
 
@@ -85,6 +84,12 @@ router.get('/history', authMiddleware, async (req, res) => {
   }
 });
 
+router.get('/reveal', authMiddleware, (req, res) => {
+  const roundId = Number(req.query.roundId);
+  if (!roundIsSettled(roundId)) return res.json({ pending: true });
+  res.json({ roundId, outcome: outcomeForRound(roundId) });
+});
+
 router.post('/play', authMiddleware, async (req, res) => {
   const client = await pool.connect();
   try {
@@ -100,14 +105,17 @@ router.post('/play', authMiddleware, async (req, res) => {
 
     const config = await getConfig(client);
     const round = getCurrentRoundState(config);
-    const flipMoment = round.secondsLeft <= 1;
+    const requested = req.body.roundId != null ? Number(req.body.roundId) : null;
+    const msIntoRound = Date.now() % 15000;
+    const closingRound = requested != null && requested === round.roundId - 1 && msIntoRound < 1600;
+    const flipMoment = round.secondsLeft <= 1 || closingRound;
     if (!round.betsOpen && !flipMoment) {
       return res.status(400).json({
         error: 'Betting is closed for this round. Wait for the next round.',
         round,
       });
     }
-    if (req.body.roundId != null && Number(req.body.roundId) !== round.roundId) {
+    if (requested != null && requested !== round.roundId && !closingRound) {
       return res.status(400).json({
         error: 'This round has ended. Sync and try the current round.',
         round,
@@ -146,7 +154,8 @@ router.post('/play', authMiddleware, async (req, res) => {
     const { newBalance, newBonus } = deductStake(balanceBefore, bonusBefore, bet);
     let balanceAfter = newBalance;
 
-    const outcome = crypto.randomInt(0, 2) === 0 ? 'head' : 'tail';
+    const settledRound = closingRound ? round.roundId - 1 : round.roundId;
+    const outcome = outcomeForRound(settledRound);
     const won = outcome === choice;
     let payout = 0;
 
@@ -206,7 +215,7 @@ router.post('/play', authMiddleware, async (req, res) => {
       profit: won ? Math.round((payout - bet) * 100) / 100 : -bet,
       balance: balanceAfter,
       bonusBalance: won ? newBonus : newBonus,
-      roundId: round.roundId,
+      roundId: settledRound,
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

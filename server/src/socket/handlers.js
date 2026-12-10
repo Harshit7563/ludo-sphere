@@ -5,9 +5,10 @@ import {
   moveToken,
   handleTurnTimeout,
   addChatMessage,
+  expireQuick,
   AI_2P_COLORS,
 } from '../game/engine.js';
-import { ensureBotUser, isBotUser, isGameBotUser, generateRoomCode, initBotUser } from '../game/bot.js';
+import { ensureBotRoster, isBotUser, isGameBotUser, generateRoomCode, initBotUser } from '../game/bot.js';
 import { normalizeDifficulty } from '../game/aiEngine.js';
 import { scheduleBotTurn } from '../game/botTurn.js';
 import {
@@ -60,7 +61,7 @@ function scheduleDelayedMatch(io, mode, players, entryFee, delayMs) {
 
   const timerId = setTimeout(() => {
     for (const p of players) matchmakingTimers.delete(p.userId);
-    createMatchFromQueue(io, mode, players, entryFee).catch((err) => {
+    createMatchFromQueue(io, mode, players, entryFee, { rules: players[0]?.rules || 'classic' }).catch((err) => {
       console.error('Delayed match error:', err);
     });
   }, delayMs);
@@ -84,57 +85,61 @@ function scheduleSoloMatchmaking(io, player, mode, entryFee) {
   matchmakingTimers.set(player.userId, timerId);
 }
 
+function sameTable(player, fee, rule) {
+  return player.entryFee === fee && (player.rules || 'classic') === rule;
+}
+
 async function fulfillSoloMatchmaking(io, mode, entryFee, userId) {
   const queue = matchmakingQueue[mode];
-  const waiting = queue.filter((p) => p.entryFee === entryFee);
-  const self = waiting.find((p) => p.userId === userId);
+  const self = queue.find((p) => p.userId === userId && p.entryFee === entryFee);
   if (!self) return;
+  const rule = self.rules || 'classic';
+  const waiting = queue.filter((p) => sameTable(p, entryFee, rule));
 
   if (mode === '2p') {
     const partner = waiting.find((p) => p.userId !== userId);
     if (partner) {
       removePlayersFromQueue(mode, [self, partner]);
       cancelMatchmakingTimer(partner.userId);
-      await createMatchFromQueue(io, mode, [self, partner], entryFee);
+      await createMatchFromQueue(io, mode, [self, partner], entryFee, { rules: rule });
       return;
     }
     removePlayersFromQueue(mode, [self]);
-    await createBotMatchFromQueue(io, self, entryFee);
+    await createFilledMatch(io, [self], '2p', entryFee, rule);
     return;
   }
 
-  if (waiting.length >= 4) {
-    const group = waiting.slice(0, 4);
-    removePlayersFromQueue(mode, group);
-    for (const p of group) cancelMatchmakingTimer(p.userId);
-    await createMatchFromQueue(io, mode, group, entryFee);
+  const group = waiting.slice(0, 4);
+  removePlayersFromQueue(mode, group);
+  for (const p of group) cancelMatchmakingTimer(p.userId);
+  if (group.length >= 4) {
+    await createMatchFromQueue(io, mode, group, entryFee, { rules: rule });
     return;
   }
-
-  removePlayersFromQueue(mode, [self]);
-  const sock = io.sockets.sockets.get(self.socketId);
-  sock?.emit('matchmaking:failed', {
-    message: 'Not enough players for 4-player match. Try again or play 1v1.',
-  });
+  await createFilledMatch(io, group, '4p', entryFee, rule);
 }
 
-async function createBotMatchFromQueue(io, human, entryFee) {
-  const bot = await ensureBotUser();
-  if (!bot?.id) {
-    const sock = io.sockets.sockets.get(human.socketId);
+async function createFilledMatch(io, humans, mode, entryFee, rules) {
+  const need = mode === '2p' ? 1 : Math.max(0, 4 - humans.length);
+  const roster = need ? await ensureBotRoster(need) : [];
+  if (need && roster.length < need) {
+    const sock = io.sockets.sockets.get(humans[0]?.socketId);
     sock?.emit('error', { message: 'Opponent unavailable. Please try again.' });
     return;
   }
-  await createMatchFromQueue(
-    io,
-    '2p',
-    [
-      human,
-      { userId: bot.id, username: bot.username, socketId: null, entryFee },
-    ],
+  const bots = roster.map((bot) => ({
+    userId: bot.id,
+    username: bot.username,
+    socketId: null,
     entryFee,
-    { aiDifficulty: 'medium', botUserId: bot.id },
-  );
+    rules,
+  }));
+  await createMatchFromQueue(io, mode, [...humans, ...bots], entryFee, {
+    aiDifficulty: entryFee > 0 ? 'medium' : 'easy',
+    botUserId: bots[0]?.userId || null,
+    botIds: bots.map((bot) => bot.userId),
+    rules,
+  });
 }
 
 function botTurnHelpers() {
@@ -163,34 +168,48 @@ export function setupSocketHandlers(io) {
       emitAviatorStateToSocket(socket);
     });
 
-    socket.on('matchmaking:join', ({ mode = '4p', entryFee = 0 }) => {
+    socket.on('matchmaking:join', ({ mode = '4p', entryFee = 0, rules = 'classic' }) => {
       clearUserFromMatchmaking(userId);
 
       const fee = Number(entryFee) || 0;
-      const player = { userId, username, socketId: socket.id, entryFee: fee };
-      const queue = matchmakingQueue[mode];
-      const partner = queue.find((p) => p.entryFee === fee && p.userId !== userId);
+      const rule = rules === 'team' || rules === 'quick' ? rules : 'classic';
+      const tableMode = rule === 'team' ? '4p' : (mode === '2p' ? '2p' : '4p');
+      const player = { userId, username, socketId: socket.id, entryFee: fee, rules: rule };
+      const queue = matchmakingQueue[tableMode];
 
-      if (partner) {
-        removePlayersFromQueue(mode, [partner]);
-        cancelMatchmakingTimer(partner.userId);
-        const delayMs = randomMatchDelayMs();
-        scheduleDelayedMatch(io, mode, [partner, player], fee, delayMs);
+      if (tableMode === '2p') {
+        const partner = queue.find((p) => sameTable(p, fee, rule) && p.userId !== userId);
+        if (partner) {
+          removePlayersFromQueue(tableMode, [partner]);
+          cancelMatchmakingTimer(partner.userId);
+          scheduleDelayedMatch(io, tableMode, [partner, player], fee, randomMatchDelayMs());
+        } else {
+          queue.push(player);
+          scheduleSoloMatchmaking(io, player, tableMode, fee);
+        }
       } else {
-        matchmakingQueue[mode].push(player);
-        scheduleSoloMatchmaking(io, player, mode, fee);
+        queue.push(player);
+        const same = queue.filter((p) => sameTable(p, fee, rule));
+        if (same.length >= 4) {
+          const group = same.slice(0, 4);
+          removePlayersFromQueue(tableMode, group);
+          for (const mate of group) cancelMatchmakingTimer(mate.userId);
+          scheduleDelayedMatch(io, tableMode, group, fee, randomMatchDelayMs());
+        } else {
+          scheduleSoloMatchmaking(io, player, tableMode, fee);
+        }
       }
 
-      socket.emit('matchmaking:waiting', { mode, entryFee: fee });
+      socket.emit('matchmaking:waiting', { mode: tableMode, entryFee: fee, rules: rule });
     });
 
     socket.on('matchmaking:leave', () => {
       clearUserFromMatchmaking(userId);
     });
 
-    socket.on('ai:start', async ({ mode = '2p', difficulty = 'medium' }) => {
+    socket.on('ai:start', async ({ mode = '2p', difficulty = 'medium', rules = 'classic' }) => {
       try {
-        const roomCode = await createAiGame(io, socket, { mode, difficulty });
+        const roomCode = await createAiGame(io, socket, { mode, difficulty, rules });
         if (roomCode) {
           socket.emit('ai:ready', { roomCode });
         }
@@ -281,6 +300,11 @@ export function setupSocketHandlers(io) {
       }
 
       const value = rollDice(game.state);
+      if (game.state.phase === 'finished') {
+        io.to(roomCode).emit('game:state', sanitizeState(game.state));
+        finishGame(io, game, roomCode);
+        return;
+      }
       if (value === null) return socket.emit('error', { message: 'Cannot roll now' });
 
       io.to(roomCode).emit('game:dice', { value, playerId: userId });
@@ -348,8 +372,10 @@ export function setupSocketHandlers(io) {
   });
 }
 
-async function createAiGame(io, socket, { mode = '2p', difficulty = 'medium' }) {
-  if (mode !== '2p') {
+async function createAiGame(io, socket, { mode = '2p', difficulty = 'medium', rules = 'classic' }) {
+  const rule = rules === 'quick' || rules === 'team' ? rules : 'classic';
+  const tableMode = rule === 'team' ? '4p' : (mode === '4p' ? '4p' : '2p');
+  if (tableMode !== '2p' && rule !== 'team') {
     socket.emit('error', { message: 'AI games are available in 2 player mode only' });
     return null;
   }
@@ -358,35 +384,41 @@ async function createAiGame(io, socket, { mode = '2p', difficulty = 'medium' }) 
   const userId = socket.user.id;
   const username = socket.user.username;
 
-  const bot = await ensureBotUser();
-  if (!bot?.id) {
+  const roster = await ensureBotRoster(tableMode === '4p' ? 3 : 1);
+  if (!roster[0]?.id) {
     throw new Error('AI bot is not ready. Restart server after: npm run db:setup');
   }
 
   const roomCode = generateRoomCode();
+  const colors = tableMode === '2p' ? AI_2P_COLORS : ['red', 'green', 'yellow', 'blue'];
+  const seats = [
+    { userId, username },
+    ...roster.map((bot) => ({ userId: bot.id, username: bot.username })),
+  ];
 
   const room = await pool.query(
     `INSERT INTO rooms (room_code, host_id, mode, entry_fee, max_players, is_private, status, prize_pool)
-     VALUES ($1, $2, '2p', 0, 2, true, 'playing', 0) RETURNING *`,
-    [roomCode, userId]
+     VALUES ($1, $2, $3, 0, $4, true, 'playing', 0) RETURNING *`,
+    [roomCode, userId, tableMode, seats.length]
   );
 
-  await pool.query(
-    'INSERT INTO room_players (room_id, user_id, seat_index, color, is_ready) VALUES ($1, $2, 0, $3, true)',
-    [room.rows[0].id, userId, AI_2P_COLORS[0]]
-  );
-  await pool.query(
-    'INSERT INTO room_players (room_id, user_id, seat_index, color, is_ready) VALUES ($1, $2, 1, $3, true)',
-    [room.rows[0].id, bot.id, AI_2P_COLORS[1]]
-  );
+  for (let i = 0; i < seats.length; i++) {
+    await pool.query(
+      'INSERT INTO room_players (room_id, user_id, seat_index, color, is_ready) VALUES ($1, $2, $3, $4, true)',
+      [room.rows[0].id, seats[i].userId, i, colors[i]]
+    );
+  }
 
   await socket.join(roomCode);
   playerRooms.set(userId, roomCode);
 
-  await startGame(io, room.rows[0], [
-    { userId, username },
-    { userId: bot.id, username: bot.username },
-  ], { aiDifficulty, botUserId: bot.id, playerColors: AI_2P_COLORS });
+  await startGame(io, room.rows[0], seats, {
+    aiDifficulty,
+    botUserId: roster[0].id,
+    botIds: roster.map((bot) => bot.id),
+    playerColors: colors,
+    rules: rule,
+  });
 
   return roomCode;
 }
@@ -470,7 +502,8 @@ async function startGame(io, room, queuePlayers = null, options = {}) {
   const state = createInitialState(
     room.mode,
     playerIds,
-    playerData.map(p => p.color)
+    playerData.map(p => p.color),
+    { rules: options.rules || 'classic' },
   );
   state.aiDifficulty = options.aiDifficulty || 'medium';
 
@@ -503,6 +536,7 @@ async function startGame(io, room, queuePlayers = null, options = {}) {
     timer: null,
     aiDifficulty: options.aiDifficulty || 'medium',
     botUserId: botId || null,
+    botIds: options.botIds || (botId ? [botId] : []),
     botTimer: null,
     botActionCount: 0,
     botTurnStartedAt: null,
@@ -530,6 +564,14 @@ async function startGame(io, room, queuePlayers = null, options = {}) {
 
   io.to(roomCode).emit('game:started', startedPayload);
   io.to(roomCode).emit('game:state', sanitizeState(state));
+  if (state.rules === 'quick' && state.matchEndsAt) {
+    game.clock = setTimeout(() => {
+      if (game.state.phase === 'finished') return;
+      expireQuick(game.state);
+      io.to(roomCode).emit('game:state', sanitizeState(game.state));
+      if (game.state.phase === 'finished') finishGame(io, game, roomCode);
+    }, Math.max(0, state.matchEndsAt - Date.now()));
+  }
   resetTurnTimer(io, game, roomCode);
   scheduleBotTurn(io, game, roomCode, botTurnHelpers());
 }
@@ -558,6 +600,7 @@ function resetTurnTimer(io, game, roomCode) {
 async function finishGame(io, game, roomCode) {
   if (game.timer) clearTimeout(game.timer);
   if (game.botTimer) clearTimeout(game.botTimer);
+  if (game.clock) clearTimeout(game.clock);
 
   const winnerId = game.state.winner;
   const client = await pool.connect();
@@ -616,6 +659,17 @@ async function finishGame(io, game, roomCode) {
       winnerId,
       winners: game.state.winners,
       prize: winnerPrize,
+      rules: game.state.rules,
+      ranks: (game.state.ranks || []).map((id) => {
+        const player = game.state.players.find((p) => p.id === id);
+        const profile = game.state.playerProfiles?.[id] || {};
+        return {
+          id,
+          name: profile.displayName || 'Player',
+          points: player?.points || 0,
+          rank: player?.rank || null,
+        };
+      }),
     });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -630,6 +684,10 @@ async function finishGame(io, game, roomCode) {
 function sanitizeState(state, userId = null) {
   return {
     mode: state.mode,
+    rules: state.rules || 'classic',
+    actorSeat: state.actorSeat ?? state.currentTurn,
+    matchEndsAt: state.matchEndsAt,
+    ranks: state.ranks || [],
     players: state.players.map(p => {
       const profile = state.playerProfiles?.[p.id] || {};
       return {
@@ -639,6 +697,11 @@ function sanitizeState(state, userId = null) {
         tokens: [...p.tokens],
         finishedTokens: p.finishedTokens,
         isConnected: p.isConnected,
+        forfeited: Boolean(p.forfeited),
+        rank: p.rank,
+        points: p.points || 0,
+        showScore: state.rules === 'quick',
+        skips: p.skips || 0,
         displayName: profile.displayName || 'Player',
         avatarUrl: profile.avatarUrl || null,
         isBot: profile.isBot || false,

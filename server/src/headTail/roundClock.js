@@ -1,6 +1,23 @@
 /** Global Head & Tail round clock — same countdown on every device. */
+import crypto from 'crypto';
 
 const ROUND_MS = 15_000;
+
+/** One coin for the whole round. Hidden until betting for that round has closed. */
+export function outcomeForRound(roundId) {
+  const secret = process.env.JWT_SECRET || 'ludo-sphere-head-tail';
+  const buf = crypto.createHmac('sha256', secret).update(`head-tail:${roundId}`).digest();
+  return buf[0] % 2 === 0 ? 'head' : 'tail';
+}
+
+export function roundIsSettled(roundId, now = Date.now()) {
+  const id = Number(roundId);
+  if (!Number.isFinite(id)) return false;
+  const current = Math.floor(now / ROUND_MS);
+  const msInto = now % ROUND_MS;
+  if (id < current - 1) return true;
+  return id === current - 1 && msInto >= 1600;
+}
 const TICK_MS = 250;
 
 let io = null;

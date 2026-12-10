@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import SubPageShell from '../components/SubPageShell';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../utils/api';
 import { soundEngine } from '../audio/soundEngine';
+import GameSoundToggle from '../components/GameSoundToggle';
 import { useSound } from '../context/SoundContext';
 import { getAvatarSrc, KFP_AVATARS } from '../data/kungFuPandaAvatars';
 
@@ -15,6 +17,21 @@ const RULE_COPY = {
   overtrump: 'Higher spade',
   discard: 'Any card',
 };
+
+function DealLoading() {
+  return (
+    <div className="cb-load">
+      <p>Call Break</p>
+      <h2>13 cards</h2>
+      <div className="cb-load-riffle" aria-hidden>
+        {Array.from({ length: 8 }, (_, i) => (
+          <span key={i} className="cb-back" style={{ '--i': i }} />
+        ))}
+      </div>
+      <strong>Dealing…</strong>
+    </div>
+  );
+}
 
 function rupee(amount) {
   const value = Number(amount) || 0;
@@ -57,32 +74,6 @@ function PlayingCard({ card, small, dim, playable, suitStart, disabled, onClick,
         <span className="cb-card-suit">{card.symbol}</span>
       </span>
     </button>
-  );
-}
-
-function nextDealSeat(seat) {
-  return (seat + 3) % 4;
-}
-
-function PremiumShuffle({ dealer }) {
-  const order = [];
-  let seat = nextDealSeat(dealer ?? 0);
-  for (let i = 0; i < 52; i += 1) {
-    order.push(seat);
-    seat = nextDealSeat(seat);
-  }
-  return (
-    <div className="cb-shuffle" aria-hidden>
-      <p className="cb-shuffle-label">Shuffling</p>
-      <div className="cb-riffle">
-        {Array.from({ length: 14 }, (_, i) => (
-          <span key={i} className="cb-back cb-riffle-card" style={{ '--i': i }} />
-        ))}
-      </div>
-      {order.map((to, i) => (
-        <span key={i} className={`cb-back cb-fly cb-fly-${to}`} style={{ '--i': i, '--n': i % 13 }} />
-      ))}
-    </div>
   );
 }
 
@@ -202,6 +193,7 @@ export default function CallBreak() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [seconds, setSeconds] = useState(null);
   const [freshHand, setFreshHand] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [tableCards, setTableCards] = useState([]);
   const [thrownKey, setThrownKey] = useState('');
   const [collectSeat, setCollectSeat] = useState(null);
@@ -255,6 +247,7 @@ export default function CallBreak() {
   useEffect(() => {
     const previous = prevPhase.current;
     prevPhase.current = match?.phase || null;
+    if (match && match.phase !== 'dealing') setOpening(false);
     if (previous === 'dealing' && match?.phase === 'bidding') {
       setFreshHand(true);
       const timer = setTimeout(() => setFreshHand(false), 900);
@@ -332,6 +325,13 @@ export default function CallBreak() {
   }, [match?.id, match?.round, match?.phase]);
 
   useEffect(() => {
+    if (match?.phase !== 'finished' || !match.result?.outcome) return;
+    if (match.result.outcome === 'win') soundEngine.play('win');
+    else if (match.result.outcome === 'loss') soundEngine.play('lose');
+    else soundEngine.play('coinLand');
+  }, [match?.id, match?.phase, match?.result?.outcome]);
+
+  useEffect(() => {
     if (!thrownKey) return undefined;
     const timer = setTimeout(() => soundEngine.play('cardPlace'), 260);
     return () => clearTimeout(timer);
@@ -399,9 +399,11 @@ export default function CallBreak() {
     return () => clearTimeout(timer);
   }, [holdingTrick, match]);
 
-  const start = () => {
+  const start = async () => {
     soundEngine.unlock();
-    run('/callbreak/start', { betAmount, rounds });
+    setOpening(true);
+    const data = await run('/callbreak/start', { betAmount, rounds });
+    if (!data) setOpening(false);
   };
   const confirmBid = () => {
     if (bidPick == null) return;
@@ -413,6 +415,7 @@ export default function CallBreak() {
     run('/callbreak/play', { cardId });
   };
   const inGame = Boolean(match && match.phase !== 'finished');
+  const loading = opening || match?.phase === 'dealing';
   const goBack = () => {
     if (inGame) {
       setLeaveAsk(true);
@@ -462,6 +465,8 @@ export default function CallBreak() {
       className="page-callbreak"
       onBack={goBack}
       end={(
+        <>
+        <GameSoundToggle />
         <button type="button" className="cb-settings" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
             <path
@@ -471,12 +476,13 @@ export default function CallBreak() {
             />
           </svg>
         </button>
+        </>
       )}
     >
       <div className="cb-shell" onPointerDown={() => soundEngine.unlock()}>
         {error && <p className="cb-error">{error}</p>}
 
-        {!match && (
+        {!match && !opening && (
           <section className="cb-lobby">
             <div className="cb-hero">
               <p className="cb-kicker">Spades are trump</p>
@@ -528,19 +534,34 @@ export default function CallBreak() {
           </section>
         )}
 
-        {match && (
+        {(opening || match) && createPortal(
+          <div className="cb-live" onPointerDown={() => soundEngine.unlock()}>
+            {loading || !match ? <DealLoading /> : (
           <section className="cb-table-wrap">
-            <div className="cb-table-bar">
-              <span>{match.tieBreak ? 'Tie-break' : `Round ${match.round}/${match.roundsTotal}`}</span>
-              <span className="cb-trump">♠ Trump</span>
-              <span>{yourTurn && seconds != null ? `${seconds}s` : match.betAmount > 0 ? rupee(match.betAmount) : 'Practice'}</span>
-            </div>
+            <header className="cb-live-bar">
+              <button
+                type="button"
+                className="cb-live-exit"
+                aria-label="Leave table"
+                onClick={() => (match.phase === 'finished' ? (setMatch(null), setOpening(false), setError('')) : setLeaveAsk(true))}
+              >
+                ←
+              </button>
+              <div className="cb-live-title">
+                <strong>Call Break</strong>
+                <span>{match.tieBreak ? 'Tie-break' : `Round ${match.round}/${match.roundsTotal}`}</span>
+              </div>
+              <span className="cb-pill">♠ Trump</span>
+              {yourTurn && seconds != null && (
+                <span className={`cb-pill${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>
+              )}
+              <GameSoundToggle />
+            </header>
 
+            <div className="cb-stage">
             <div className="cb-rail">
             <div className="cb-felt">
               <span className="cb-watermark" aria-hidden>♠</span>
-
-              {match.phase === 'dealing' && <PremiumShuffle dealer={match.dealer} />}
 
               <div className={`cb-trick${collectSeat != null ? ` is-collect is-collect-${collectSeat}` : ''}`}>
                 {tableCards.length === 0 && match.phase === 'playing' && (
@@ -563,36 +584,16 @@ export default function CallBreak() {
                 })}
               </div>
 
-              {match.phase === 'bidding' && yourTurn && (
-                <div className="cb-bidpad">
-                  <p>Place your bid</p>
-                  <div className="cb-calls">
-                    {calls.map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className={bidPick === value ? 'is-on' : ''}
-                        disabled={busy}
-                        onClick={() => setBidPick(value)}
-                      >
-                        {value}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" className="cb-confirm" disabled={busy || bidPick == null} onClick={confirmBid}>
-                    {bidPick == null ? 'Confirm' : `Confirm ${bidPick}`}
-                  </button>
-                </div>
-              )}
-
             </div>
               {seat(2) && <div className="cb-pos cb-pos-top"><Seat player={seat(2)} seconds={seconds} taking={collectSeat === 2} side="top" /></div>}
               {seat(1) && <div className="cb-pos cb-pos-left"><Seat player={seat(1)} seconds={seconds} taking={collectSeat === 1} side="left" /></div>}
               {seat(3) && <div className="cb-pos cb-pos-right"><Seat player={seat(3)} seconds={seconds} taking={collectSeat === 3} side="right" /></div>}
             </div>
+            </div>
 
+            <div className="cb-dock">
             <p className="cb-log">
-              {match.phase === 'dealing' ? 'Shuffling the deck' : canPlay ? (RULE_COPY[match.rule] || match.ruleHint) : match.log[match.log.length - 1]}
+              {canPlay ? (RULE_COPY[match.rule] || match.ruleHint) : (match.log[match.log.length - 1] || 'Call Break')}
             </p>
 
             {you && match.phase !== 'finished' && (
@@ -603,11 +604,10 @@ export default function CallBreak() {
                   {' · '}
                   {you.total} pts
                 </strong>
-                {yourTurn && seconds != null && <em className={seconds <= 10 ? 'is-low' : ''}>{seconds}s</em>}
               </div>
             )}
 
-            {match.phase !== 'finished' && match.phase !== 'roundEnd' && match.phase !== 'dealing' && (
+            {match.phase !== 'finished' && match.phase !== 'roundEnd' && (
               <div className={`cb-fan${freshHand ? ' is-fresh' : ''}`} role="list">
                 {match.yourHand.map((card, index) => {
                   const legal = match.legalCardIds.includes(card.id);
@@ -629,9 +629,27 @@ export default function CallBreak() {
               </div>
             )}
 
-            {inGame && (
-              <button type="button" className="cb-leave-link" onClick={() => setLeaveAsk(true)}>Leave table</button>
+            {match.phase === 'bidding' && yourTurn && (
+              <div className="cb-bidpad">
+                <div className="cb-calls">
+                  {calls.map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={bidPick === value ? 'is-on' : ''}
+                      disabled={busy}
+                      onClick={() => setBidPick(value)}
+                    >
+                      {value}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="cb-confirm" disabled={busy || bidPick == null} onClick={confirmBid}>
+                  {bidPick == null ? 'Confirm' : `Confirm ${bidPick}`}
+                </button>
+              </div>
             )}
+            </div>
 
             {(match.phase === 'roundEnd' && !holdingTrick) || match.phase === 'finished' ? (
               <div className="cb-overlay">
@@ -652,26 +670,29 @@ export default function CallBreak() {
               </div>
             ) : null}
           </section>
+            )}
+            {leaveAsk && inGame && match && (
+              <div className="cb-exit">
+                <div className="cb-exit-card">
+                  <p className="cb-sheet-kicker">Exit</p>
+                  <h2>Leave this table?</h2>
+                  <p>{match.betAmount > 0 ? 'You will be out. The entry is not returned.' : 'You will be out of this game.'}</p>
+                  <div className="cb-leave">
+                    <button type="button" className="cb-leave-stay" onClick={() => setLeaveAsk(false)}>Stay</button>
+                    <button type="button" className="cb-leave-go" disabled={busy} onClick={confirmExit}>Exit</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>,
+          document.body,
         )}
-        {settingsOpen && (
+        {settingsOpen && !match && !opening && (
           <div className="cb-exit" onClick={() => setSettingsOpen(false)}>
             <div className="cb-exit-card cb-settings-card" role="dialog" aria-label="Settings" onClick={(event) => event.stopPropagation()}>
               <p className="cb-sheet-kicker">Settings</p>
               <h2>Sound</h2>
               <SoundToggle />
-            </div>
-          </div>
-        )}
-        {leaveAsk && inGame && (
-          <div className="cb-exit">
-            <div className="cb-exit-card">
-              <p className="cb-sheet-kicker">Exit</p>
-              <h2>Leave this table?</h2>
-              <p>{match.betAmount > 0 ? 'You will be out. The entry is not returned.' : 'You will be out of this game.'}</p>
-              <div className="cb-leave">
-                <button type="button" className="cb-leave-stay" onClick={() => setLeaveAsk(false)}>Stay</button>
-                <button type="button" className="cb-leave-go" disabled={busy} onClick={confirmExit}>Exit</button>
-              </div>
             </div>
           </div>
         )}

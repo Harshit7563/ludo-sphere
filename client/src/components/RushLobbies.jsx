@@ -3,25 +3,25 @@ import { motion } from 'framer-motion';
 
 const LOBBIES = [
   {
-    id: 'ludo',
-    title: 'Ludo',
-    sub: '2 or 4 players',
-    fee: 'FREE',
-    prize: 'Up to ₹9K',
-    gradient: 'rush-lobby-orange',
-    icon: 'ludo',
-    path: '/matchmaking?mode=2p',
-    hot: true,
+    id: 'rummy',
+    title: 'Rummy',
+    sub: '13 cards · points',
+    fee: '13',
+    prize: 'Win the show',
+    gradient: 'rush-lobby-green',
+    icon: 'rummy',
+    path: '/rummy',
   },
   {
-    id: 'aviator',
-    title: 'Aviator',
-    sub: 'Cash out in time',
-    fee: 'LIVE',
-    prize: 'Ride up',
-    gradient: 'rush-lobby-cyan',
-    icon: 'aviator',
-    path: '/aviator',
+    id: 'muflis',
+    title: 'Mufliss',
+    sub: 'Teen Patti · low',
+    fee: 'BOOT',
+    prize: 'Win the pot',
+    gradient: 'rush-lobby-jungle',
+    icon: 'muflis',
+    path: '/muflis',
+    fresh: true,
   },
   {
     id: 'call-break',
@@ -34,15 +34,14 @@ const LOBBIES = [
     path: '/call-break',
   },
   {
-    id: 'rummy',
-    title: 'Rummy',
-    sub: '13 cards · points',
-    fee: '13',
-    prize: 'Win the show',
-    gradient: 'rush-lobby-green',
-    icon: 'rummy',
-    path: '/rummy',
-    fresh: true,
+    id: 'aviator',
+    title: 'Aviator',
+    sub: 'Cash out in time',
+    fee: 'LIVE',
+    prize: 'Ride up',
+    gradient: 'rush-lobby-cyan',
+    icon: 'aviator',
+    path: '/aviator',
   },
   {
     id: 'head-tail',
@@ -53,6 +52,17 @@ const LOBBIES = [
     gradient: 'rush-lobby-gold',
     icon: 'flip',
     path: '/head-tail',
+  },
+  {
+    id: 'ludo',
+    title: 'Ludo',
+    sub: '2 or 4 players',
+    fee: 'FREE',
+    prize: 'Up to ₹9K',
+    gradient: 'rush-lobby-orange',
+    icon: 'ludo',
+    path: '/matchmaking?mode=2p',
+    hot: true,
   },
   {
     id: 'color',
@@ -113,6 +123,21 @@ function GameIcon({ name }) {
   }
   if (name === 'aviator') {
     return <img src="/aviator-badge.png" alt="" />;
+  }
+  if (name === 'muflis') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <g transform="rotate(-18 18 36)">
+          <rect x="6" y="16" width="22" height="32" rx="3" fill="#7f1028" stroke="#ffe082" strokeWidth="1.2" />
+        </g>
+        <g transform="rotate(16 46 34)">
+          <rect x="36" y="14" width="22" height="32" rx="3" fill="#1b3a2f" stroke="#ffe082" strokeWidth="1.2" />
+        </g>
+        <rect x="20" y="12" width="24" height="36" rx="3.2" fill="#fff" stroke="#f0c14b" strokeWidth="1.3" />
+        <text x="24" y="28" fontFamily="Poppins, sans-serif" fontSize="12" fontWeight="800" fill="#1a1a1a">2</text>
+        <text x="32" y="42" fontFamily="Poppins, sans-serif" fontSize="13" fontWeight="800" fill="#1a1a1a">♠</text>
+      </svg>
+    );
   }
   if (name === 'rummy') {
     return (

@@ -37,7 +37,13 @@ export default function GamePlayerProfile({ player, user, isActive, isMe, classN
       <div className="game-player-profile-meta">
         <span className="game-player-profile-name">{name}</span>
         <span className="game-player-profile-sub">
-          {isMe ? 'You' : isBot ? 'Opponent' : 'Player'}
+          {player.forfeited
+            ? 'Out'
+            : player.rank
+              ? `#${player.rank}`
+              : player.showScore
+                ? `${player.points || 0} pts`
+                : (isMe ? 'You' : isBot ? 'Opponent' : 'Player')}
         </span>
       </div>
     </div>

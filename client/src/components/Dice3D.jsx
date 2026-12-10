@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import DiceFaceImage from './DiceFaceImage';
 import DiceRollAnim from './DiceRollAnim';
+import { DICE_SETTLE_FRAMES } from '../game/diceAssets';
 
 const MIN_ROLL_MS = 900;
 const DEFAULT_TURN_SEC = 10;
@@ -191,9 +192,12 @@ export default function Dice3D({
         >
           <div className="dice3d-stage">
             <div className="dice3d-shadow" />
-            {rolling ? <DiceRollAnim /> : <DiceFaceImage value={shown} key={shown} />}
+            {rolling ? (
+              <DiceRollAnim settleFrame={value != null ? DICE_SETTLE_FRAMES[clampFace(value)] : null} />
+            ) : (
+              <DiceFaceImage value={shown} key={shown} />
+            )}
           </div>
-          <span className="dice3d-badge" aria-hidden>{shown}</span>
         </button>
       </div>
 

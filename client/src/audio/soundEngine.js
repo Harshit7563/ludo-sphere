@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'ludo_sound_enabled';
 
-/** @typedef {'diceRoll'|'diceLand'|'tokenHop'|'capture'|'turnMine'|'turnOther'|'gameStart'|'win'|'lose'|'ready'|'uiTap'|'chat'|'emoji'|'aviatorBet'|'aviatorCash'|'aviatorCrash'|'aviatorOpen'|'cardShuffle'|'cardTap'|'cardPlace'|'cardPick'|'cardDrop'} SoundId */
+/** @typedef {'diceRoll'|'diceLand'|'tokenHop'|'capture'|'turnMine'|'turnOther'|'gameStart'|'win'|'lose'|'ready'|'uiTap'|'chat'|'emoji'|'aviatorBet'|'aviatorCash'|'aviatorCrash'|'aviatorOpen'|'cardShuffle'|'cardTap'|'cardPlace'|'cardPick'|'cardDrop'|'coinFlip'|'coinLand'} SoundId */
 
 class SoundEngine {
   constructor() {
@@ -500,6 +500,29 @@ class SoundEngine {
           t0,
           0.93,
           0.07,
+        );
+        break;
+
+      case 'coinFlip': {
+        const ticks = [988, 1318, 1568, 1976, 2349];
+        const nodes = ticks.flatMap((freq, i) => [
+          ...this.tone(freq, t0 + i * 0.09, 0.07, { volume: 0.07 * vol, type: 'triangle', attack: 0.002 }),
+          ...this.noise(t0 + i * 0.09, 0.03, { volume: 0.04 * vol, filterFreq: 2800, type: 'highpass' }),
+        ]);
+        this.connectOut(nodes, t0, 0.9, 0.1);
+        break;
+      }
+
+      case 'coinLand':
+        this.connectOut(
+          [
+            ...this.tone(1568, t0, 0.08, { volume: 0.08 * vol, type: 'triangle', attack: 0.002 }),
+            ...this.tone(784, t0 + 0.06, 0.16, { volume: 0.06 * vol, type: 'sine' }),
+            ...this.noise(t0, 0.05, { volume: 0.06 * vol, filterFreq: 1800, type: 'bandpass' }),
+          ],
+          t0,
+          0.88,
+          0.12,
         );
         break;
 

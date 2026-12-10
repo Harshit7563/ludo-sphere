@@ -10,6 +10,7 @@ export default function RealLudoBoard({
   myColor,
   isMyTurn,
   movableTokens = [],
+  moveColor,
   onTokenClick,
   showPathNumbers = false,
   pathWalk = null,
@@ -39,15 +40,20 @@ export default function RealLudoBoard({
   const stacked = useMemo(() => {
     const buckets = new Map();
     for (const p of pawnSpecs) {
-      const key = `yard-${p.color}-${p.tokenIndex}`;
+      const key = p.serverPosition === 0
+        ? `yard-${p.color}-${p.tokenIndex}`
+        : `path-${p.color}-${p.serverPosition}`;
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(p);
     }
     return buckets;
   }, [pawnSpecs]);
 
-  const getStackMeta = (color, tokenIndex) => {
-    const group = stacked.get(`yard-${color}-${tokenIndex}`) || [];
+  const getStackMeta = (color, tokenIndex, serverPosition) => {
+    const key = serverPosition === 0
+      ? `yard-${color}-${tokenIndex}`
+      : `path-${color}-${serverPosition}`;
+    const group = stacked.get(key) || [];
     const index = group.findIndex((p) => p.tokenIndex === tokenIndex);
     return { index: Math.max(0, index), total: group.length || 1 };
   };
@@ -95,7 +101,7 @@ export default function RealLudoBoard({
           </div>
         )}
         {pawnSpecs.map((p) => {
-          const { index, total } = getStackMeta(p.color, p.tokenIndex);
+          const { index, total } = getStackMeta(p.color, p.tokenIndex, p.serverPosition);
           const stackShift =
             total > 1
               ? {
@@ -104,7 +110,7 @@ export default function RealLudoBoard({
                 }
               : { dx: 0, dy: 0 };
           const movable =
-            isMyTurn && p.color === myColor && movableTokens.includes(p.tokenIndex);
+            isMyTurn && p.color === (moveColor || myColor) && movableTokens.includes(p.tokenIndex);
 
           return (
             <BoardPawn

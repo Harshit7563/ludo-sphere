@@ -1,20 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DICE_FRAME_COUNT, getDiceFramePath } from '../game/diceAssets';
 
-const FPS = 26;
+const SPIN_MS = 880;
 
-export default function DiceRollAnim() {
+export default function DiceRollAnim({ settleFrame = null }) {
   const [frame, setFrame] = useState(1);
+  const settleRef = useRef(settleFrame);
+  settleRef.current = settleFrame;
 
   useEffect(() => {
     let raf = 0;
-    let last = 0;
+    const start = performance.now();
 
     const tick = (now) => {
-      if (!last) last = now;
-      if (now - last >= 1000 / FPS) {
-        setFrame((f) => (f % DICE_FRAME_COUNT) + 1);
-        last = now;
+      const elapsed = now - start;
+      const target = settleRef.current;
+      if (target && elapsed >= SPIN_MS) {
+        setFrame(target);
+      } else {
+        const index = Math.floor((elapsed / SPIN_MS) * DICE_FRAME_COUNT) % DICE_FRAME_COUNT;
+        setFrame(index + 1);
       }
       raf = requestAnimationFrame(tick);
     };

@@ -7,22 +7,46 @@ export const SAFE_RING_INDICES = [0, 8, 13, 21, 26, 34, 39, 47];
 
 export const AI_2P_COLORS = ['blue', 'green']; // you = blue, AI = green
 
-export function createInitialState(mode = '4p', playerIds = [], colorList = null) {
+const PARTNER = { red: 'yellow', yellow: 'red', green: 'blue', blue: 'green' };
+const QUICK_MS = 5 * 60 * 1000;
+const QUICK_CUT = 20;
+const QUICK_HOME = 56;
+
+export function teamOf(color) {
+  return color === 'red' || color === 'yellow' ? 'a' : 'b';
+}
+
+function entrySquare(color) {
+  const start = COLOR_START[color] ?? 0;
+  return start + 1;
+}
+
+export function createInitialState(mode = '4p', playerIds = [], colorList = null, options = {}) {
+  const rules = options.rules === 'team' || options.rules === 'quick' ? options.rules : 'classic';
   const activeColors = colorList ?? (mode === '2p' ? ['red', 'yellow'] : COLORS);
-  const players = playerIds.map((id, i) => ({
-    id,
-    color: activeColors[i] ?? COLORS[i],
-    seatIndex: i,
-    tokens: [0, 0, 0, 0],
-    finishedTokens: 0,
-    isConnected: true,
-    skips: 0,
-  }));
+  const players = playerIds.map((id, i) => {
+    const color = activeColors[i] ?? COLORS[i];
+    const tokens = rules === 'quick' ? [entrySquare(color), 0, 0, 0] : [0, 0, 0, 0];
+    return {
+      id,
+      color,
+      seatIndex: i,
+      tokens,
+      finishedTokens: 0,
+      isConnected: true,
+      skips: 0,
+      forfeited: false,
+      rank: null,
+      points: 0,
+    };
+  });
 
   return {
     mode,
+    rules,
     players,
     currentTurn: 0,
+    actorSeat: 0,
     diceValue: null,
     diceRolled: false,
     canRoll: true,
@@ -31,6 +55,8 @@ export function createInitialState(mode = '4p', playerIds = [], colorList = null
     phase: 'rolling',
     winner: null,
     winners: [],
+    ranks: [],
+    matchEndsAt: rules === 'quick' ? Date.now() + QUICK_MS : null,
     turnStartedAt: Date.now(),
     turnTimerSeconds: 10,
     chat: [],
@@ -99,11 +125,137 @@ function tokenCountsAt(state, position) {
 
 export function isBlockForMover(state, position, moverColor) {
   if (position <= 0 || position > 52 || isSafePosition(position)) return false;
+  if (state?.rules === 'team') {
+    const mine = teamOf(moverColor);
+    let other = 0;
+    for (const p of state.players) {
+      if (teamOf(p.color) === mine) continue;
+      for (const t of p.tokens) if (t === position) other += 1;
+    }
+    return other >= 2;
+  }
   const counts = tokenCountsAt(state, position);
   for (const [color, n] of Object.entries(counts)) {
     if (n >= 2 && color !== moverColor) return true;
   }
   return false;
+}
+
+function partnerIndex(state, player) {
+  const color = PARTNER[player.color];
+  return state.players.findIndex((p) => p.color === color);
+}
+
+function actorIndex(state) {
+  const seat = state.currentTurn;
+  const player = state.players[seat];
+  if (!player) return seat;
+  if (state.rules === 'team' && player.finishedTokens >= 4 && !player.forfeited) {
+    const mate = partnerIndex(state, player);
+    const partner = mate >= 0 ? state.players[mate] : null;
+    if (partner && !partner.forfeited && partner.finishedTokens < 4) return mate;
+  }
+  return seat;
+}
+
+function turnIsSkipped(state, index) {
+  const player = state.players[index];
+  if (!player || player.forfeited) return true;
+  if (state.rules === 'team') {
+    if (player.finishedTokens < 4) return false;
+    const mate = partnerIndex(state, player);
+    const partner = mate >= 0 ? state.players[mate] : null;
+    return !partner || partner.forfeited || partner.finishedTokens >= 4;
+  }
+  return player.finishedTokens >= 4;
+}
+
+function rankedIds(state) {
+  return [...state.players]
+    .filter((p) => p.rank != null)
+    .sort((a, b) => a.rank - b.rank)
+    .map((p) => p.id);
+}
+
+function finishWith(state, winnerIds) {
+  state.winners = winnerIds.filter(Boolean);
+  state.winner = state.winners[0] || null;
+  state.phase = 'finished';
+  state.canRoll = false;
+  state.movableTokens = [];
+  return true;
+}
+
+function closeIfDecided(state) {
+  if (state.phase === 'finished') return true;
+  if (state.rules === 'quick') return false;
+
+  if (state.rules === 'team') {
+    const home = { a: 0, b: 0 };
+    const alive = { a: 0, b: 0 };
+    for (const p of state.players) {
+      const side = teamOf(p.color);
+      if (!p.forfeited) {
+        alive[side] += 1;
+        home[side] += p.finishedTokens;
+      }
+    }
+    let winning = null;
+    if (home.a >= 8) winning = 'a';
+    else if (home.b >= 8) winning = 'b';
+    else if (alive.a === 0 && alive.b > 0) winning = 'b';
+    else if (alive.b === 0 && alive.a > 0) winning = 'a';
+    if (!winning) return false;
+    return finishWith(state, state.players.filter((p) => teamOf(p.color) === winning).map((p) => p.id));
+  }
+
+  const alive = state.players.filter((p) => !p.forfeited);
+  if (state.players.length <= 2) {
+    const champ = state.players.find((p) => !p.forfeited && p.finishedTokens >= 4);
+    if (champ || alive.length <= 1) {
+      return finishWith(state, [champ?.id || alive[0]?.id]);
+    }
+    return false;
+  }
+
+  const ranked = state.players.filter((p) => p.rank != null);
+  const stillIn = state.players.filter((p) => !p.forfeited && p.finishedTokens < 4);
+  if (ranked.length < state.players.length - 1 && stillIn.length > 1) return false;
+
+  const rest = state.players
+    .filter((p) => p.rank == null)
+    .sort((a, b) => Number(a.forfeited) - Number(b.forfeited) || b.finishedTokens - a.finishedTokens);
+  let next = ranked.length + 1;
+  for (const p of rest) p.rank = next++;
+  state.ranks = rankedIds(state);
+  const first = state.players.find((p) => p.rank === 1);
+  return finishWith(state, first ? [first.id] : []);
+}
+
+function grantRank(state, player) {
+  if (player.rank != null || player.finishedTokens < 4) return;
+  if (state.rules === 'quick' || state.rules === 'team') return;
+  player.rank = state.players.filter((p) => p.rank != null).length + 1;
+  state.ranks = rankedIds(state);
+}
+
+export function expireQuick(state, now = Date.now()) {
+  if (state.rules !== 'quick' || state.phase === 'finished' || !state.matchEndsAt) return false;
+  if (now < state.matchEndsAt) return false;
+  const order = [...state.players].sort((a, b) => (b.points || 0) - (a.points || 0) || a.seatIndex - b.seatIndex);
+  order.forEach((p, i) => { p.rank = i + 1; });
+  state.ranks = order.map((p) => p.id);
+  state.lastAction = { type: 'time', playerId: order[0]?.id || null };
+  return finishWith(state, order[0] ? [order[0].id] : []);
+}
+
+function forfeitPlayer(state, index) {
+  const player = state.players[index];
+  player.forfeited = true;
+  player.isConnected = false;
+  state.lastAction = { type: 'forfeit', playerId: player.id };
+  if (closeIfDecided(state)) return;
+  advanceTurn(state);
 }
 
 function isPathBlocked(state, color, fromPos, dice) {
@@ -118,7 +270,7 @@ function isPathBlocked(state, color, fromPos, dice) {
 }
 
 export function getMovableTokens(state) {
-  const player = state.players[state.currentTurn];
+  const player = state.players[actorIndex(state)];
   const dice = state.diceValue;
   const movable = [];
 
@@ -140,8 +292,11 @@ export function getMovableTokens(state) {
 }
 
 export function rollDice(state) {
-  if (!state.canRoll || state.diceRolled) return null;
+  if (expireQuick(state)) return null;
+  if (!state.canRoll || state.diceRolled || state.phase === 'finished') return null;
   const value = Math.floor(Math.random() * 6) + 1;
+  const roller = state.players[state.currentTurn];
+  if (roller) roller.skips = 0;
   state.diceValue = value;
   state.diceRolled = true;
   state.canRoll = false;
@@ -160,6 +315,7 @@ export function rollDice(state) {
     return value;
   }
 
+  state.actorSeat = actorIndex(state);
   state.movableTokens = getMovableTokens(state);
 
   if (state.movableTokens.length === 0) {
@@ -183,10 +339,11 @@ export function rollDice(state) {
 }
 
 export function moveToken(state, tokenIndex) {
+  if (expireQuick(state)) return { success: true, captures: [], gameOver: true };
   if (state.phase !== 'moving') return { success: false, error: 'Not in moving phase' };
   if (!state.movableTokens.includes(tokenIndex)) return { success: false, error: 'Invalid token' };
 
-  const player = state.players[state.currentTurn];
+  const player = state.players[actorIndex(state)];
   const oldPos = player.tokens[tokenIndex];
   const diceUsed = state.diceValue;
   const wasSix = diceUsed === 6;
@@ -197,30 +354,32 @@ export function moveToken(state, tokenIndex) {
 
   const captures = [];
   player.tokens[tokenIndex] = newPos;
+  if (state.rules === 'quick') player.points += diceUsed;
 
   let reachedHome = false;
   if (newPos === 59) {
     player.finishedTokens++;
     reachedHome = true;
-    if (player.finishedTokens === 4) {
-      state.winners.push(player.id);
-      if (!state.winner) state.winner = player.id;
-    }
+    if (state.rules === 'quick') player.points += QUICK_HOME;
+    grantRank(state, player);
   }
 
   if (newPos > 0 && newPos <= 52 && !isSafePosition(newPos) && !isBlockForMover(state, newPos, player.color)) {
     for (const opp of state.players) {
       if (opp.color === player.color) continue;
+      if (state.rules === 'team' && teamOf(opp.color) === teamOf(player.color)) continue;
       for (let i = 0; i < 4; i++) {
         if (opp.tokens[i] === newPos) {
           opp.tokens[i] = 0;
           captures.push({ playerId: opp.id, tokenIndex: i });
+          if (state.rules === 'quick') {
+            player.points += QUICK_CUT;
+            opp.points -= QUICK_CUT;
+          }
         }
       }
     }
   }
-
-  const gameOver = state.winners.length >= 1;
 
   state.lastAction = {
     type: 'token_move',
@@ -231,8 +390,7 @@ export function moveToken(state, tokenIndex) {
     captures,
   };
 
-  if (gameOver) {
-    state.phase = 'finished';
+  if (closeIfDecided(state)) {
     return { success: true, captures, gameOver: true };
   }
 
@@ -247,6 +405,7 @@ export function moveToken(state, tokenIndex) {
   if (extraFromSix || extraFromCapture || extraFromHome) {
     state.canRoll = true;
     state.phase = 'rolling';
+    state.actorSeat = actorIndex(state);
     if (!extraFromSix) state.consecutiveSixes = 0;
   } else {
     state.consecutiveSixes = 0;
@@ -258,27 +417,33 @@ export function moveToken(state, tokenIndex) {
 }
 
 function advanceTurn(state) {
-  let next = (state.currentTurn + 1) % state.players.length;
+  const count = state.players.length;
+  let next = (state.currentTurn + 1) % count;
   let attempts = 0;
-  while (state.players[next].finishedTokens === 4 && attempts < state.players.length) {
-    next = (next + 1) % state.players.length;
+  while (turnIsSkipped(state, next) && attempts < count) {
+    next = (next + 1) % count;
     attempts++;
   }
   state.currentTurn = next;
+  state.actorSeat = actorIndex(state);
   state.canRoll = true;
   state.diceRolled = false;
   state.diceValue = null;
   state.movableTokens = [];
+  state.consecutiveSixes = 0;
   state.phase = 'rolling';
   state.turnStartedAt = Date.now();
 }
 
 export function handleTurnTimeout(state) {
+  if (expireQuick(state)) return;
   const player = state.players[state.currentTurn];
+  if (!player || state.phase === 'finished') return;
   player.skips = (player.skips || 0) + 1;
 
   if (player.skips >= 3) {
-    player.isConnected = false;
+    forfeitPlayer(state, state.currentTurn);
+    return;
   }
 
   if (state.phase === 'moving' && state.movableTokens.length > 0) {

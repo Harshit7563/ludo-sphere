@@ -1,7 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import BottomNav from '../components/BottomNav';
 
-const FOOTER_HIDDEN_PREFIXES = ['/game/', '/call-break', '/aviator', '/rummy'];
+const FOOTER_HIDDEN_PREFIXES = ['/game/', '/call-break', '/aviator', '/rummy', '/muflis'];
 
 export default function UserLayout() {
   const { pathname } = useLocation();

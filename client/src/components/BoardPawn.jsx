@@ -4,16 +4,14 @@ import { usePawnHop } from '../hooks/usePawnHop';
 import { yardPercent } from '../game/yardLayout';
 import { PAWN_IMAGES } from '../game/gameAssets';
 
-const hopSpring = {
-  type: 'spring',
-  stiffness: 95,
-  damping: 34,
-  mass: 1.35,
-  restDelta: 0.002,
+const hopMove = {
+  type: 'tween',
+  duration: 0.34,
+  ease: [0.22, 0.72, 0.24, 1],
 };
 
-const hopEnter = { scale: 0.9, y: 4, opacity: 0.92 };
-const hopLand = { scale: 1, y: 0, opacity: 1 };
+const hopEnter = { y: -14, scale: 0.96 };
+const hopLand = { y: 0, scale: 1 };
 
 export default function BoardPawn({
   color,
@@ -69,7 +67,7 @@ export default function BoardPawn({
         className="path-cell-slot path-cell-slot--pawn"
         style={{ gridRow: grid[0] + 1, gridColumn: grid[1] + 1 }}
       >
-        <motion.button
+        <button
           type="button"
           key={`hop-${color}-${tokenIndex}-${hopKey}`}
           className={`ludo-pawn-marker on-path pawn-hop ${canClick ? 'movable' : ''} ${isHopping ? 'pawn-hop--active' : ''}`}
@@ -77,17 +75,21 @@ export default function BoardPawn({
             zIndex: stackZ + (isHopping ? 3 : 0),
             '--pawn-dx': `${stackShift.dx}px`,
             '--pawn-dy': `${stackShift.dy}px`,
+            '--pawn-anchor': '82%',
             '--pawn-scale': 1,
           }}
-          initial={hopEnter}
-          animate={hopLand}
-          transition={hopSpring}
           onClick={() => canClick && onTokenClick?.(tokenIndex)}
-          whileTap={canClick ? { scale: 0.88 } : {}}
           aria-label={`Token ${tokenIndex + 1}`}
         >
-          {pawnImg}
-        </motion.button>
+          <motion.span
+            className="pawn-hop-visual"
+            initial={hopEnter}
+            animate={hopLand}
+            transition={hopMove}
+          >
+            {pawnImg}
+          </motion.span>
+        </button>
       </div>
     ) : null;
 

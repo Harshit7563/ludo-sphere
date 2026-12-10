@@ -109,7 +109,7 @@ export default function CoinFlipStage({ landOn = null, flipKey = 0, idleSpin = t
 
       let outcome = landOnRef.current;
       let waits = 0;
-      while (!outcome && waits < 40 && !cancelled) {
+      while (!outcome && waits < 80 && !cancelled) {
         await wait(50);
         waits += 1;
         outcome = landOnRef.current;

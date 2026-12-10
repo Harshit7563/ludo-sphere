@@ -8,6 +8,8 @@ import HeadTailResultChart from '../components/HeadTailResultChart';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { api } from '../utils/api';
+import { soundEngine } from '../audio/soundEngine';
+import GameSoundToggle from '../components/GameSoundToggle';
 
 const RESULT_DISPLAY_MS = 3000;
 
@@ -124,18 +126,36 @@ export default function HeadTail() {
   const betsLocked = timerActive && secondsLeft <= betCloseSeconds;
 
   const applyPlayResult = useCallback((data) => {
-    setResult(data);
-    setPhase('result');
+    pendingResult.current = data;
     setLandOn(data.outcome);
     playingRef.current = false;
+  }, []);
+
+  const handleLandComplete = useCallback(async () => {
+    const data = pendingResult.current;
+    pendingResult.current = null;
+    playingRef.current = false;
+
+    if (!data) {
+      phaseRef.current = 'idle';
+      setPhase('idle');
+      return;
+    }
+
+    if (data.spectator) {
+      setResult(data);
+      phaseRef.current = 'result';
+      setPhase('result');
+      return;
+    }
+
+    setResult(data);
+    phaseRef.current = 'result';
+    setPhase('result');
     if (data.won) {
       setMoneyRainKey((k) => k + 1);
       setShowMoneyRain(true);
     }
-  }, []);
-
-  const handleLandComplete = useCallback(async () => {
-    pendingResult.current = null;
     await refreshUser();
     const [hist, cfg] = await Promise.all([
       api('/head-tail/history').catch(() => []),
@@ -158,7 +178,18 @@ export default function HeadTail() {
     return () => clearTimeout(timer);
   }, [phase, flipKey]);
 
-  const play = useCallback(async (pickedOverride) => {
+  useEffect(() => {
+    if (phase !== 'flipping' || !flipKey) return;
+    soundEngine.play('coinFlip');
+  }, [phase, flipKey]);
+
+  useEffect(() => {
+    if (phase !== 'result' || !result) return;
+    if (result.spectator) soundEngine.play('coinLand');
+    else soundEngine.play(result.won ? 'win' : 'lose');
+  }, [phase, result]);
+
+  const play = useCallback(async (pickedOverride, roundIdOverride) => {
     if (playingRef.current) return false;
 
     const picked = pickedOverride ?? choiceRef.current;
@@ -183,6 +214,7 @@ export default function HeadTail() {
       setNeedChoiceHint(false);
       setResult(null);
       setLandOn(null);
+      phaseRef.current = 'flipping';
       setPhase('flipping');
       setFlipKey((k) => k + 1);
     }
@@ -193,7 +225,7 @@ export default function HeadTail() {
         body: JSON.stringify({
           choice: picked,
           betAmount: stake,
-          roundId: serverRoundIdRef.current,
+          roundId: roundIdOverride ?? serverRoundIdRef.current,
         }),
       });
 
@@ -206,7 +238,9 @@ export default function HeadTail() {
       return true;
     } catch (e) {
       playingRef.current = false;
+      pendingResult.current = null;
       setLandOn(null);
+      phaseRef.current = 'idle';
       setPhase('idle');
       setError(e.message || 'Bet failed');
       return false;
@@ -215,31 +249,51 @@ export default function HeadTail() {
 
   playFnRef.current = play;
 
-  const handleRoundEnd = useCallback(() => {
+  const handleRoundEnd = useCallback((roundId) => {
     if (playingRef.current || phaseRef.current !== 'idle') return;
 
-    const stake = betAmountRef.current;
-    const playable = playableRef.current;
-
-    if (stake > playable) {
-      setError('Time up! Insufficient balance');
-      return;
-    }
-
-    const picked = choiceRef.current;
-    if (!picked) {
-      setNeedChoiceHint(true);
-      return;
-    }
-
     setError('');
+    setInfo('');
     setNeedChoiceHint(false);
     setResult(null);
+    setShowMoneyRain(false);
     setLandOn(null);
+    phaseRef.current = 'flipping';
     setPhase('flipping');
     setFlipKey((k) => k + 1);
 
-    playFnRef.current?.(picked);
+    const stake = betAmountRef.current;
+    const playable = playableRef.current;
+    const picked = choiceRef.current;
+
+    if (picked && stake <= playable) {
+      playFnRef.current?.(picked, roundId);
+      return;
+    }
+
+    if (picked && stake > playable) {
+      setError('Time up! Insufficient balance');
+    } else {
+      setNeedChoiceHint(true);
+    }
+
+    const waitForSharedCoin = async () => {
+      for (let i = 0; i < 16; i += 1) {
+        try {
+          const data = await api(`/head-tail/reveal?roundId=${roundId}`);
+          if (data?.outcome === 'head' || data?.outcome === 'tail') return data.outcome;
+        } catch {
+          /* the round is still closing */
+        }
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      return null;
+    };
+    waitForSharedCoin().then((outcome) => {
+      if (!outcome || phaseRef.current !== 'flipping') return;
+      pendingResult.current = { outcome, spectator: true };
+      setLandOn(outcome);
+    });
   }, []);
 
   useEffect(() => {
@@ -257,6 +311,7 @@ export default function HeadTail() {
       const hitZero = sec === 0;
       const crossedToZero =
         sec != null && prev.secondsLeft != null && prev.secondsLeft > 0 && sec === 0;
+      const resolvedRound = roundWrapped ? prev.roundId : roundId;
 
       if (tick?.secondsLeft != null || tick?.roundId != null) {
         prevTickRef.current = {
@@ -269,11 +324,12 @@ export default function HeadTail() {
 
       const shouldFlip =
         (hitZero || crossedToZero || (roundWrapped && prev.secondsLeft <= 1)) &&
-        roundId !== autoPlayedRoundRef.current;
+        resolvedRound != null &&
+        resolvedRound !== autoPlayedRoundRef.current;
 
       if (shouldFlip) {
-        autoPlayedRoundRef.current = roundId;
-        handleRoundEnd();
+        autoPlayedRoundRef.current = resolvedRound;
+        handleRoundEnd(resolvedRound);
       } else if (sec === betSeconds) {
         autoPlayedRoundRef.current = null;
         setNeedChoiceHint(false);
@@ -304,7 +360,7 @@ export default function HeadTail() {
   }, [connected, timerActive, betSeconds, handleRoundEnd]);
 
   return (
-    <SubPageShell title="Head & Tail" className="page-head-tail">
+    <SubPageShell title="Head & Tail" className="page-head-tail" end={<GameSoundToggle />}>
       {showMoneyRain && result?.won && (
         <MoneyRain
           key={moneyRainKey}
@@ -312,7 +368,7 @@ export default function HeadTail() {
           bannerText={`You won ₹${formatAmount(result.payout)}!`}
         />
       )}
-      <div className="ht-shell">
+      <div className="ht-shell" onPointerDown={() => soundEngine.unlock()}>
         <section
           className={`ht-arena ${busy ? 'ht-arena--busy' : ''} ${phase === 'result' ? 'ht-arena--compact' : ''} ${result?.won ? 'ht-arena--win' : ''} ${result && !result.won ? 'ht-arena--lose' : ''}`}
           aria-label="Coin flip area"
@@ -342,7 +398,23 @@ export default function HeadTail() {
                   Flipping coin…
                 </motion.div>
               )}
-              {phase === 'result' && result && (
+              {phase === 'result' && result?.spectator && (
+                <motion.div
+                  key="spectator-banner"
+                  className="ht-flip-status ht-flip-status--result"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                >
+                  <span className={`ht-result-coin-badge ${result.outcome === 'head' ? 'head' : 'tail'}`}>
+                    {result.outcome === 'head' ? 'H' : 'T'}
+                  </span>
+                  <span>
+                    Landed on <strong>{result.outcome.toUpperCase()}</strong>
+                  </span>
+                </motion.div>
+              )}
+              {phase === 'result' && result && !result.spectator && (
                 <motion.div
                   key="result-banner"
                   className={`ht-flip-status ht-flip-status--result ${result.won ? 'ht-flip-status--win' : 'ht-flip-status--lose'}`}
@@ -379,7 +451,7 @@ export default function HeadTail() {
         </section>
 
         <AnimatePresence>
-          {phase === 'result' && result && (
+          {phase === 'result' && result && !result.spectator && (
             <motion.div
               className={`ht-result-card ${result.won ? 'ht-result-card--win' : 'ht-result-card--lose'}`}
               initial={{ opacity: 0, y: 16 }}
@@ -458,6 +530,8 @@ export default function HeadTail() {
                 className={`ht-choice ht-choice--head ${choice === 'head' ? 'active' : ''}`}
                 disabled={busy || betsLocked}
                 onClick={() => {
+                  soundEngine.unlock();
+                  soundEngine.play('uiTap');
                   setChoice('head');
                   choiceRef.current = 'head';
                   setNeedChoiceHint(false);
@@ -476,6 +550,8 @@ export default function HeadTail() {
                 className={`ht-choice ht-choice--tail ${choice === 'tail' ? 'active' : ''}`}
                 disabled={busy || betsLocked}
                 onClick={() => {
+                  soundEngine.unlock();
+                  soundEngine.play('uiTap');
                   setChoice('tail');
                   choiceRef.current = 'tail';
                   setNeedChoiceHint(false);

@@ -4,6 +4,8 @@ import SubPageShell from '../components/SubPageShell';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { api } from '../utils/api';
+import { soundEngine } from '../audio/soundEngine';
+import GameSoundToggle from '../components/GameSoundToggle';
 
 const NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -162,6 +164,7 @@ function ColorScreen() {
       };
       setResult(shown);
       setPick(null);
+      soundEngine.play(mine ? (won ? 'win' : 'lose') : 'coinLand');
       try {
         const data = await load();
         const settled = data.lastBet?.roundId === res.roundId ? data.lastBet : null;
@@ -210,6 +213,8 @@ function ColorScreen() {
         }),
       });
       setPick(data.myBet);
+      soundEngine.unlock();
+      soundEngine.play('uiTap');
       setGame((prev) => (prev ? { ...prev, playableBalance: data.playableBalance, myBet: data.myBet } : prev));
       refreshUser()?.catch(() => {});
     } catch (err) {
@@ -223,8 +228,8 @@ function ColorScreen() {
   const timerPct = Math.max(0, Math.min(100, (seconds / 60) * 100));
 
   return (
-    <SubPageShell title="Color" className="page-color">
-      <div className="cg-shell">
+    <SubPageShell title="Color" className="page-color" end={<GameSoundToggle />}>
+      <div className="cg-shell" onPointerDown={() => soundEngine.unlock()}>
         <section className={`cg-hero${locked ? ' is-urgent' : ''}`}>
           <div className="cg-hero-bar">
             <span className="cg-kicker">1 min · {game?.gameCode || '10001'}</span>

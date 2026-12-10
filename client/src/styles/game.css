@@ -419,10 +419,9 @@
 
 .game-player-profile.is-active .game-player-profile-avatar-wrap {
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.85),
-    0 0 18px var(--player-color),
+    0 0 0 2px rgba(255, 255, 255, 0.9),
+    0 0 16px var(--player-color),
     0 4px 14px rgba(0, 0, 0, 0.5);
-  transform: scale(1.06);
 }
 
 .game-player-profile-avatar {
@@ -1119,7 +1118,7 @@
 .ng-turn-arc {
   fill: none;
   stroke: url(#ng-turn-grad);
-  stroke-width: 4;
+  stroke-width: 5;
   stroke-linecap: round;
 }
 
@@ -1131,19 +1130,19 @@
 
 .ng-turn-badge {
   position: absolute;
-  bottom: -2px;
+  top: 2px;
   left: 50%;
   transform: translateX(-50%);
-  min-width: 30px;
-  height: 18px;
+  min-width: 36px;
+  height: 20px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 999px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 800;
   color: #00e5ff;
   background: rgba(8, 16, 36, 0.92);
   border: 1px solid rgba(0, 229, 255, 0.45);
@@ -1185,7 +1184,7 @@
 
 @keyframes ng-turn-head-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+  50% { opacity: 0.85; }
 }
 
 .game-dice-panel.is-ready .ng-turn-arc {
@@ -1244,6 +1243,80 @@
   align-items: center;
   justify-content: center;
   overflow: visible;
+}
+
+.lk-dice-scene {
+  width: 54px;
+  height: 54px;
+  perspective: 420px;
+  display: grid;
+  place-items: center;
+}
+
+.lk-dice {
+  width: 54px;
+  height: 54px;
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.lk-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #ffffff 0%, #f3f4f6 55%, #d9dde3 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  backface-visibility: hidden;
+}
+
+.lk-front { transform: translateZ(27px); }
+.lk-back { transform: rotateY(180deg) translateZ(27px); }
+.lk-right { transform: rotateY(90deg) translateZ(27px); }
+.lk-left { transform: rotateY(-90deg) translateZ(27px); }
+.lk-top { transform: rotateX(90deg) translateZ(27px); }
+.lk-bottom { transform: rotateX(-90deg) translateZ(27px); }
+
+.lk-pips {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+}
+
+.lk-pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.lk-pips i.is-on {
+  background: radial-gradient(circle at 35% 35%, #4a4a4a, #111);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.game-player-profile--card {
+  transition: box-shadow 0.35s ease, border-color 0.35s ease, background 0.35s ease;
+}
+
+.game-player-profile.is-active.game-player-profile--card {
+  box-shadow:
+    0 0 0 1px rgba(255, 215, 64, 0.75),
+    0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+.expression-menu {
+  transform-origin: bottom right;
+  animation: expression-menu-in 0.28s cubic-bezier(0.16, 0.84, 0.24, 1);
+}
+
+@keyframes expression-menu-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .dice3d-shadow {
@@ -1383,7 +1456,7 @@
 }
 
 .dice-render--rolling {
-  animation: dice-render-bob 0.34s ease-in-out infinite;
+  animation: none;
 }
 
 .dice-render--settled {
@@ -2114,12 +2187,19 @@
 
 .path-cell-slot--pawn .ludo-pawn-marker.on-path,
 .path-cell-slot--walk .ludo-pawn-marker.on-path {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transform: translate(var(--pawn-dx, 0px), var(--pawn-dy, 0px)) scale(var(--pawn-scale, 1));
-  transform-origin: center center;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: block;
+  transform:
+    translate(calc(-50% + var(--pawn-dx, 0px)), calc(-1 * var(--pawn-anchor, 82%) + var(--pawn-dy, 0px)))
+    scale(var(--pawn-scale, 1));
+  transform-origin: center bottom;
+}
+
+.pawn-hop-visual {
+  display: block;
+  line-height: 0;
 }
 
 .ludo-pawn-marker {
@@ -2186,22 +2266,13 @@
 }
 
 .path-cell-slot--pawn .ludo-pawn-marker.on-path.movable {
-  animation: pawn-lift-marker-on-path 0.75s ease-in-out infinite;
+  animation: pawn-lift-marker 0.75s ease-in-out infinite;
 }
 
 .ludo-pawn-marker.movable .ludo-pawn {
   filter:
     drop-shadow(0 0 8px rgba(255, 193, 7, 0.85))
     drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45));
-}
-
-@keyframes pawn-lift-marker-on-path {
-  0%, 100% {
-    transform: translate(var(--pawn-dx, 0px), var(--pawn-dy, 0px)) scale(var(--pawn-scale, 1));
-  }
-  50% {
-    transform: translate(var(--pawn-dx, 0px), calc(-5px + var(--pawn-dy, 0px))) scale(calc(var(--pawn-scale, 1) * 1.06));
-  }
 }
 
 @keyframes pawn-lift-marker {
@@ -2245,7 +2316,6 @@
 .expression-panel--right .expression-menu {
   left: auto;
   right: 0;
-  transform: none;
 }
 
 .expression-trigger {

@@ -2,14 +2,17 @@
 
 export const DICE_FRAME_COUNT = 32;
 
-/** Best matching settled pose per pip value (top face) */
+/**
+ * Frame whose top face is that pip count.
+ * Counted from the dark pips on frame-01…32 (same art as the roll strip).
+ */
 export const DICE_SETTLE_FRAMES = {
-  1: 8,
-  2: 16,
-  3: 22,
-  4: 20,
-  5: 1,
-  6: 4,
+  1: 10,
+  2: 26,
+  3: 17,
+  4: 21,
+  5: 3,
+  6: 28,
 };
 
 export function getDiceFramePath(frameNumber) {

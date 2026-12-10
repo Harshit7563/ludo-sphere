@@ -77,12 +77,16 @@ export default function GameBoard() {
     aiStartRef.current = true;
     setAiStarting(true);
     try {
-      startAiGame('2p', 'medium');
+      const difficulty = searchParams.get('difficulty') === 'easy' ? 'easy' : 'medium';
+      const rules = searchParams.get('rules') === 'quick' || searchParams.get('rules') === 'team'
+        ? searchParams.get('rules')
+        : 'classic';
+      startAiGame(rules === 'team' ? '4p' : '2p', difficulty, rules);
     } catch {
       aiStartRef.current = false;
       setAiStarting(false);
     }
-  }, [isAiRoute, socket, gameState, roomCode, startAiGame]);
+  }, [isAiRoute, socket, gameState, roomCode, startAiGame, searchParams]);
 
   useEffect(() => {
     if (!socket || !isAiRoute) return;
@@ -121,12 +125,23 @@ export default function GameBoard() {
     };
   }, [socket]);
 
+  const matchEndsRef = useRef(0);
   useEffect(() => {
-    if (!gameState || winner) return;
-    setMatchSeconds(MATCH_DURATION_SEC);
-    const id = setInterval(() => {
-      setMatchSeconds(s => (s > 0 ? s - 1 : 0));
-    }, 1000);
+    if (!gameState || winner) {
+      if (!gameState) matchEndsRef.current = 0;
+      return undefined;
+    }
+    if (gameState.rules === 'quick' && gameState.matchEndsAt) {
+      matchEndsRef.current = gameState.matchEndsAt;
+    } else if (!matchEndsRef.current) {
+      const total = (gameState.matchSeconds || MATCH_DURATION_SEC) * 1000;
+      matchEndsRef.current = Date.now() + total;
+    }
+    const tick = () => {
+      setMatchSeconds(Math.max(0, Math.ceil((matchEndsRef.current - Date.now()) / 1000)));
+    };
+    tick();
+    const id = setInterval(tick, 250);
     return () => clearInterval(id);
   }, [gameState, winner]);
 
@@ -167,7 +182,9 @@ export default function GameBoard() {
   };
 
   if (winner) {
-    const isWinner = winner.winnerId === user?.id;
+    const isWinner = (winner.winners || []).some((id) => String(id) === String(user?.id))
+      || String(winner.winnerId) === String(user?.id);
+    const teamWin = winner.rules === 'team';
     return (
       <div className="winner-screen-real winner-screen-real--with-sound">
         <div className="game-winner-sound">
@@ -177,8 +194,15 @@ export default function GameBoard() {
           {isWinner ? '🏆' : '🎲'}
         </motion.div>
         <motion.h1 className="winner-title" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-          {isWinner ? 'YOU WIN!' : 'Nice Try!'}
+          {isWinner ? (teamWin ? 'YOUR TEAM WINS' : 'YOU WIN!') : (teamWin ? 'OTHER TEAM WINS' : 'Nice Try!')}
         </motion.h1>
+        {winner.ranks?.length > 0 && (
+          <ol className="winner-ranks" style={{ margin: '16px auto 0', padding: 0, listStyle: 'none', color: '#fff', fontWeight: 700, lineHeight: 1.6 }}>
+            {winner.ranks.map((row) => (
+              <li key={row.id}>{row.rank ? `${row.rank}. ` : ''}{row.name}{winner.rules === 'quick' ? ` · ${row.points} pts` : ''}</li>
+            ))}
+          </ol>
+        )}
         {isWinner && winner.prize > 0 && (
           <motion.p className="winner-prize" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
             +₹{winner.prize?.toFixed(0)} 🪙
@@ -202,7 +226,7 @@ export default function GameBoard() {
         {showPathNumbers && (
           <div className="path-debug-board-wrap">
             <p className="path-debug-board-title">
-              {pathColor.charAt(0).toUpperCase() + pathColor.slice(1)} path — game start ki zaroorat nahi
+              {pathColor.charAt(0).toUpperCase() + pathColor.slice(1)} path — no need to start a game
             </p>
             <div className="path-color-tabs" role="tablist" aria-label="Path color">
               {PATH_COLORS.map((c) => (
@@ -234,11 +258,11 @@ export default function GameBoard() {
                 </ul>
                 {pathWalk.canWalk ? (
                   <p className="path-cell-legend-hint">
-                    {pathColor} pawn #1 par — <b>1</b> se <b>{pathPrefix}7</b> tak tap karo.
+                    {pathColor} pawn #1 — tap <b>1</b> through <b>{pathPrefix}7</b>.
                   </p>
                 ) : (
                   <p className="path-cell-legend-hint">
-                    Ring abhi calibrate nahi — blue jaisa step-by-step numbers batao.
+                    Ring is not calibrated yet. Add step numbers the way blue does.
                   </p>
                 )}
               </div>
@@ -309,6 +333,7 @@ export default function GameBoard() {
             <RealLudoBoard
               gameState={gameState}
               myColor={myPlayer?.color}
+              moveColor={gameState.players?.[gameState.actorSeat ?? gameState.currentTurn]?.color}
               isMyTurn={isMyTurn}
               movableTokens={gameState.movableTokens}
               onTokenClick={handleMove}

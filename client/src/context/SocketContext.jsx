@@ -129,15 +129,15 @@ export function SocketProvider({ children }) {
     socketRef.current?.emit('emoji:send', { roomCode, emoji });
   }, []);
 
-  const joinMatchmaking = useCallback((mode, entryFee) => {
-    socketRef.current?.emit('matchmaking:join', { mode, entryFee });
+  const joinMatchmaking = useCallback((mode, entryFee, rules = 'classic') => {
+    socketRef.current?.emit('matchmaking:join', { mode, entryFee, rules });
   }, []);
 
   const leaveMatchmaking = useCallback(() => {
     socketRef.current?.emit('matchmaking:leave');
   }, []);
 
-  const startAiGame = useCallback((mode = '2p', difficulty = 'medium') => {
+  const startAiGame = useCallback((mode = '2p', difficulty = 'medium', rules = 'classic') => {
     const s = socketRef.current;
     if (!s?.connected) {
       throw new Error('Socket not connected. Wait a moment or refresh after npm run dev.');
@@ -145,7 +145,7 @@ export function SocketProvider({ children }) {
     setGameState(null);
     setRoomData(null);
     setSocketError(null);
-    s.emit('ai:start', { mode, difficulty });
+    s.emit('ai:start', { mode, difficulty, rules });
   }, []);
 
   const reconnectSocket = useCallback(() => {

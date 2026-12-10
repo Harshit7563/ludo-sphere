@@ -1230,6 +1230,10 @@ button.socket-status {
   background: linear-gradient(160deg, #1b8f4a 0%, #0d4a2b 100%);
   box-shadow: 0 5px 0 #08331c, 0 10px 24px rgba(27, 143, 74, 0.28);
 }
+.rush-lobby-jungle {
+  background: linear-gradient(160deg, #1b5e3b 0%, #0a2e1c 100%);
+  box-shadow: 0 5px 0 #062015, 0 10px 24px rgba(27, 94, 59, 0.35);
+}
 
 .rush-new-tag {
   position: absolute;

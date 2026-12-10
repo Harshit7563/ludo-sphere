@@ -238,6 +238,10 @@ export function pickBestMove(state, difficulty = 'medium') {
 
   if (!movable.length) return null;
 
+  if (normalizeDifficulty(difficulty) === 'easy') {
+    return movable[Math.floor(Math.random() * movable.length)];
+  }
+
   const cfg = getDifficultyConfig(difficulty);
   const ranked = movable
     .map(idx => ({ idx, score: scoreMove(state, idx, difficulty) }))
