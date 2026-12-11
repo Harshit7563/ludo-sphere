@@ -1,7 +1,8 @@
 /** Global Head & Tail round clock — same countdown on every device. */
 import crypto from 'crypto';
 
-const ROUND_MS = 15_000;
+export const ROUND_MS = 21_000;
+export const ROUND_SECONDS = 21;
 
 /** One coin for the whole round. Hidden until betting for that round has closed. */
 export function outcomeForRound(roundId) {
@@ -24,7 +25,7 @@ let io = null;
 let tickTimer = null;
 
 export function getCurrentRoundState(overrides = {}) {
-  const betSeconds = overrides.betSeconds ?? 15;
+  const betSeconds = overrides.betSeconds ?? ROUND_SECONDS;
   const betCloseSeconds = Math.min(
     betSeconds - 1,
     Math.max(0, overrides.betCloseSeconds ?? 5),

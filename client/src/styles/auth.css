@@ -292,6 +292,46 @@
   transform: none;
 }
 
+.auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 12px;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: lowercase;
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.auth-guest {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 213, 79, 0.45);
+  background: rgba(255, 255, 255, 0.04);
+  color: #ffe082;
+  font-family: 'Poppins', var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.auth-guest:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .auth-footer-line {
   text-align: center;
   margin-top: 20px;

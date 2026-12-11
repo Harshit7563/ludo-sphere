@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import pool from '../db/pool.js';
 import { signToken, authMiddleware } from '../middleware/auth.js';
@@ -99,6 +100,63 @@ router.post('/register', async (req, res) => {
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     mapDbError(err, res, 'Registration');
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/guest', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const raw = String(req.body?.deviceId || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+    const deviceId = raw.length >= 8 ? raw : crypto.randomBytes(8).toString('hex');
+    const username = `guest_${deviceId}`.slice(0, 50);
+    const email = `${username}@guest.local`;
+
+    let user = (await client.query(
+      `SELECT id, username, email, display_name, avatar_url, referral_code, role, is_banned
+       FROM users WHERE username = $1`,
+      [username]
+    )).rows[0];
+
+    if (!user) {
+      const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
+      const code = generateReferralCode();
+      await client.query('BEGIN');
+      const created = await client.query(
+        `INSERT INTO users (username, email, password_hash, display_name, referral_code)
+         VALUES ($1, $2, $3, 'Guest', $4)
+         RETURNING id, username, email, display_name, avatar_url, referral_code, role, is_banned`,
+        [username, email, hash, code]
+      );
+      user = created.rows[0];
+      await client.query(
+        'INSERT INTO wallets (user_id, balance, bonus_balance) VALUES ($1, 100, 50)',
+        [user.id]
+      );
+      await client.query('INSERT INTO leaderboard (user_id) VALUES ($1)', [user.id]);
+      await client.query('COMMIT');
+    }
+
+    if (user.is_banned) {
+      return res.status(403).json({ error: 'Account banned' });
+    }
+
+    const wallet = await client.query(
+      'SELECT balance, bonus_balance FROM wallets WHERE user_id = $1',
+      [user.id]
+    );
+    const token = signToken({ id: user.id, username: user.username, role: user.role });
+    res.json({
+      user: { ...user, guest: true, wallet: wallet.rows[0] },
+      token,
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Guest sign-in failed. Try again.' });
+    }
+    mapDbError(err, res, 'Guest sign-in');
   } finally {
     client.release();
   }

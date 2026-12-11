@@ -1186,22 +1186,6 @@ button.socket-status {
   object-fit: contain;
 }
 
-.rush-lobby-grid--games .rush-lobby-icon-ludo,
-.rush-lobby-grid--games .rush-lobby-icon-aviator {
-  width: 64px;
-  height: 64px;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-}
-
-.rush-lobby-grid--games .rush-lobby-icon-ludo img,
-.rush-lobby-grid--games .rush-lobby-icon-aviator img {
-  width: 64px;
-  height: 64px;
-}
-
 .rush-lobby-grid--games .rush-lobby-play {
   position: static;
 }
@@ -1373,10 +1357,50 @@ button.socket-status {
   background: linear-gradient(145deg, rgba(255, 224, 130, 0.5), rgba(230, 81, 0, 0.45));
   border-color: rgba(255, 213, 79, 0.5);
 }
+.rush-ludo-orbit,
+.rush-ludo-dice {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rush-ludo-spin 2.6s linear infinite;
+}
+.rush-ludo-dice { animation-duration: 1.15s; }
+@keyframes rush-ludo-spin {
+  to { transform: rotate(360deg); }
+}
+.rush-color-ball {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rush-color-bounce 0.8s ease-in-out infinite;
+}
+.rush-color-ball--2 { animation-delay: 0.12s; }
+.rush-color-ball--3 { animation-delay: 0.24s; }
+.rush-color-ball--4 { animation-delay: 0.36s; }
+@keyframes rush-color-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rush-ludo-orbit,
+  .rush-ludo-dice,
+  .rush-color-ball { animation: none; }
+}
 
 .rush-lobby-icon-flip {
   background: linear-gradient(145deg, rgba(255, 241, 118, 0.55), rgba(255, 143, 0, 0.45));
   border-color: rgba(255, 213, 79, 0.55);
+}
+.rush-flip-coin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rush-coin-flip 1.6s ease-in-out infinite;
+}
+.rush-flip-coin--tail { animation-delay: -0.8s; }
+@keyframes rush-coin-flip {
+  0%, 100% { transform: scaleX(1); }
+  46%, 54% { transform: scaleX(0.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rush-flip-coin { animation: none; }
 }
 
 .rush-lobby-icon-color {
@@ -1387,6 +1411,20 @@ button.socket-status {
 .rush-lobby-icon-aviator {
   background: linear-gradient(145deg, rgba(128, 222, 234, 0.5), rgba(0, 96, 100, 0.5));
   border-color: rgba(128, 222, 234, 0.45);
+}
+.rush-lobby-grid--games .rush-lobby-icon-aviator .rush-aviator-plane {
+  width: 48px;
+  height: 28px;
+  object-fit: contain;
+  transform-origin: center;
+  animation: rush-aviator-fly 2.2s ease-in-out infinite;
+}
+@keyframes rush-aviator-fly {
+  0%, 100% { transform: translate(-2px, 3px); }
+  50% { transform: translate(2px, -4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rush-aviator-plane { animation: none; }
 }
 
 .rush-lobby-icon-cards {
@@ -6250,6 +6288,8 @@ button.socket-status {
 }
 
 .sub-topbar h1 {
+  flex: 1;
+  min-width: 0;
   font-family: 'Poppins', var(--font-display);
   font-size: 20px;
   font-weight: 800;

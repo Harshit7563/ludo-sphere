@@ -14,7 +14,8 @@ export default function Login() {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const [guestLoading, setGuestLoading] = useState(false);
+  const { login, guest } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -32,6 +33,19 @@ export default function Login() {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGuest = async () => {
+    setError('');
+    setGuestLoading(true);
+    try {
+      await guest();
+      navigate('/home');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setGuestLoading(false);
     }
   };
 
@@ -105,10 +119,15 @@ export default function Login() {
               </button>
             }
           />
-          <button type="submit" className="auth-submit" disabled={loading}>
+          <button type="submit" className="auth-submit" disabled={loading || guestLoading}>
             {loading ? 'SIGNING IN…' : 'PLAY NOW'}
           </button>
         </form>
+
+        <div className="auth-or" aria-hidden><span>or</span></div>
+        <button type="button" className="auth-guest" disabled={loading || guestLoading} onClick={handleGuest}>
+          {guestLoading ? 'ENTERING…' : 'CONTINUE AS GUEST'}
+        </button>
 
         <p className="auth-footer-line">
           New player? <Link to="/register">Create free account</Link>

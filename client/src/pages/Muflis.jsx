@@ -24,6 +24,13 @@ function rupee(amount) {
   return value % 1 === 0 ? `₹${value}` : `₹${value.toFixed(2)}`;
 }
 
+function tableAmount(amount, real) {
+  const value = Number(amount) || 0;
+  if (!value) return '';
+  const shown = value % 1 === 0 ? `${value}` : value.toFixed(2);
+  return real ? `₹${shown}` : shown;
+}
+
 function DealLoading({ title }) {
   return (
     <div className="mf-load">
@@ -64,47 +71,77 @@ function ActIcon({ name }) {
       </svg>
     );
   }
+  if (name === 'chaal') {
+    return (
+      <svg className="mf-act-icon" viewBox="0 0 32 32" aria-hidden>
+        <defs>
+          <linearGradient id="mf-coin-face" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff8dc" />
+            <stop offset="0.42" stopColor="#f0c14b" />
+            <stop offset="1" stopColor="#a87416" />
+          </linearGradient>
+          <linearGradient id="mf-coin-side" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#e7b84a" />
+            <stop offset="1" stopColor="#8d5e12" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="16" cy="24.2" rx="9.2" ry="3.1" fill="#5c3d10" />
+        <ellipse cx="16" cy="21.4" rx="9.2" ry="3.1" fill="url(#mf-coin-side)" />
+        <ellipse cx="16" cy="21.4" rx="9.2" ry="3.1" fill="none" stroke="#3a2414" strokeWidth="0.6" />
+        <ellipse cx="16" cy="17.4" rx="9.2" ry="3.1" fill="url(#mf-coin-side)" />
+        <ellipse cx="16" cy="17.4" rx="9.2" ry="3.1" fill="none" stroke="#3a2414" strokeWidth="0.6" />
+        <ellipse cx="16" cy="13.2" rx="9.2" ry="3.2" fill="url(#mf-coin-face)" />
+        <ellipse cx="16" cy="13.2" rx="9.2" ry="3.2" fill="none" stroke="#6b4712" strokeWidth="0.7" />
+        <ellipse cx="16" cy="13.2" rx="6.1" ry="1.85" fill="none" stroke="#fff6d4" strokeWidth="0.7" opacity="0.9" />
+        <circle cx="16" cy="13.2" r="1.05" fill="#7a5214" />
+      </svg>
+    );
+  }
   if (name === 'show') {
     return (
       <svg className="mf-act-icon" viewBox="0 0 32 32" aria-hidden>
         <g transform="rotate(-16 11 17)">
-          <rect x="2.8" y="6.5" width="13" height="18" rx="2" fill="#fff" stroke="#163224" strokeWidth="1.1" />
+          <rect x="2.2" y="6" width="13.2" height="18" rx="1.8" fill="#fffef8" stroke="#e6c36a" strokeWidth="1" />
           <path fill="#d32f2f" d="M9.3 13.1c-1.55 0-2.6 1.15-2.6 2.45 0 2.15 2.6 3.7 4.3 5.05 1.7-1.35 4.3-2.9 4.3-5.05 0-1.3-1.05-2.45-2.6-2.45-.7 0-1.25.35-1.7.95-.45-.6-1-.95-1.7-.95z" />
         </g>
-        <g transform="rotate(14 21 16)">
-          <rect x="15.2" y="5" width="13" height="18" rx="2" fill="#fff" stroke="#163224" strokeWidth="1.1" />
-          <path fill="#1a1a1a" d="M21.7 11.1c2.15 1.9 3.7 3.15 3.7 5 0 1.45-1.15 2.5-2.55 2.5-.4 0-.7-.08-.95-.2.15.55.15 1 .15 1.35h-1.4c0-.35 0-.8.15-1.35-.25.12-.55.2-.95.2-1.4 0-2.55-1.05-2.55-2.5 0-1.85 1.55-3.1 3.7-5z" />
+        <g transform="rotate(13 21 16)">
+          <rect x="15.4" y="4.6" width="13.2" height="18" rx="1.8" fill="#fffef8" stroke="#e6c36a" strokeWidth="1" />
+          <path fill="#1a1a1a" d="M22 10.4c2.2 1.85 3.75 3.1 3.75 4.9 0 1.5-1.15 2.55-2.55 2.55-.4 0-.75-.08-1-.22.15.55.15 1.05.15 1.4h-1.35c0-.35 0-.85.15-1.4-.25.14-.6.22-1 .22-1.4 0-2.55-1.05-2.55-2.55 0-1.8 1.55-3.05 3.75-4.9z" />
         </g>
       </svg>
     );
   }
   return (
     <svg className="mf-act-icon" viewBox="0 0 32 32" aria-hidden>
-      <path fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" d="M5 22c3.2-6.2 7.4-9.2 13.2-9.6" opacity="0.8" />
-      <path fill="currentColor" d="M16.2 10.6l3.4-.4-1.6 3z" />
-      <g transform="rotate(-18 13 19)">
-        <rect x="5.5" y="10" width="12.5" height="17" rx="2" fill="#fff" stroke="currentColor" strokeWidth="1.2" />
-        <path fill="#c62828" d="M11.8 15.4c-1.4 0-2.3 1-2.3 2.15 0 1.9 2.3 3.2 3.8 4.4 1.5-1.2 3.8-2.5 3.8-4.4 0-1.15-.9-2.15-2.3-2.15-.6 0-1.1.3-1.5.8-.4-.5-.9-.8-1.5-.8z" />
+      <path fill="none" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" d="M4.5 23.5c4.2-6.4 9.2-8.6 15.2-7.4" opacity="0.9" />
+      <path fill="#fff" d="M17.6 14.2l3.6 1.2-2.6 2.5z" />
+      <g transform="rotate(-16 14 17)">
+        <rect x="7.2" y="7.2" width="12.4" height="16.6" rx="1.8" fill="#7a1830" stroke="#f0c14b" strokeWidth="1.1" />
+        <rect x="8.5" y="8.5" width="9.8" height="14" rx="1.1" fill="none" stroke="#f0c14b" strokeWidth="0.6" opacity="0.75" />
+        <circle cx="13.4" cy="15.5" r="2.1" fill="none" stroke="#f0c14b" strokeWidth="0.7" />
       </g>
     </svg>
   );
 }
 
-function CardFace({ card, selected, onClick }) {
+function CardFace({ card, selected, onClick, index = 0 }) {
   if (!card) return null;
-  if (card.hidden) return <span className="mf-cardback" />;
+  const style = { '--i': index };
+  if (card.hidden) return <span className="mf-cardback" style={style} />;
   const className = `mf-card${card.red ? ' is-red' : ''}${selected ? ' is-on' : ''}`;
   if (!onClick) {
     return (
-      <span className={className}>
-        <strong>{card.rank}</strong>
+      <span className={className} style={style}>
+        <strong>{card.rank}<em>{card.symbol}</em></strong>
+        <b>{card.symbol}</b>
         <em>{card.symbol}</em>
       </span>
     );
   }
   return (
-    <button type="button" className={className} onClick={onClick}>
-      <strong>{card.rank}</strong>
+    <button type="button" className={className} style={style} onClick={onClick}>
+      <strong>{card.rank}<em>{card.symbol}</em></strong>
+      <b>{card.symbol}</b>
       <em>{card.symbol}</em>
     </button>
   );
@@ -125,8 +162,11 @@ export default function Muflis() {
   const [error, setError] = useState('');
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [motion, setMotion] = useState('');
   const runRef = useRef(null);
   const heardRef = useRef('');
+  const dealtRef = useRef('');
+  const seenRef = useRef(false);
 
   const apply = (data) => {
     if (!data) return null;
@@ -185,7 +225,7 @@ export default function Muflis() {
   useEffect(() => {
     if (!match || match.turn == null || match.turn === 0) return undefined;
     if (match.phase !== 'shop' && match.phase !== 'bet') return undefined;
-    const timer = setTimeout(() => runRef.current?.('/muflis/step'), 720);
+    const timer = setTimeout(() => runRef.current?.('/muflis/step'), 1100);
     return () => clearTimeout(timer);
   }, [match?.id, match?.phase, match?.turn, match?.log?.at(-1)]);
 
@@ -207,6 +247,28 @@ export default function Muflis() {
     }, 250);
     return () => clearInterval(timer);
   }, [match?.id, match?.phase, match?.turn, match?.turnLeftMs, match?.yourTurn]);
+
+  useEffect(() => {
+    if (!match || match.phase === 'shuffle' || match.phase === 'finished') return undefined;
+    if (dealtRef.current === match.id) return undefined;
+    dealtRef.current = match.id;
+    seenRef.current = Boolean(match.seen);
+    setMotion('deal');
+    const timer = setTimeout(() => setMotion(''), 760);
+    return () => clearTimeout(timer);
+  }, [match?.id, match?.phase, match?.seen]);
+
+  useEffect(() => {
+    const seen = Boolean(match?.seen);
+    if (seen && !seenRef.current && dealtRef.current === match?.id) {
+      seenRef.current = true;
+      setMotion('flip');
+      const timer = setTimeout(() => setMotion(''), 680);
+      return () => clearTimeout(timer);
+    }
+    seenRef.current = seen;
+    return undefined;
+  }, [match?.id, match?.seen]);
 
   useEffect(() => {
     if (!match) return;
@@ -248,7 +310,7 @@ export default function Muflis() {
 
   const loading = opening || match?.phase === 'shuffle';
   const table = (match || opening) && createPortal(
-    <div className="mf-live" onPointerDown={() => soundEngine.unlock()}>
+    <div className={`mf-live${motion ? ` is-${motion}` : ''}`} onPointerDown={() => soundEngine.unlock()}>
       {loading ? (
         <DealLoading title={match?.variantName || picked?.name} />
       ) : (
@@ -257,11 +319,11 @@ export default function Muflis() {
         <button type="button" className="mf-back" onClick={() => (match.phase === 'finished' ? setMatch(null) : setLeaveAsk(true))} aria-label="Leave table">←</button>
         <div className="mf-title">
           <strong>{match.variantName}</strong>
-          <span>{match.prompt}</span>
+          <span key={match.prompt}>{match.prompt}</span>
         </div>
         <div className="mf-pot-pill">
-          <small>Pot</small>
-          <b>{rupee(match.pot)}</b>
+          <small>{match.boot > 0 ? 'Pot' : 'Chips'}</small>
+          <b>{tableAmount(match.pot, match.boot > 0)}</b>
         </div>
         {seconds != null && <span className={`mf-timer${seconds <= 5 ? ' is-low' : ''}`}>{seconds}s</span>}
         <GameSoundToggle />
@@ -271,35 +333,57 @@ export default function Muflis() {
 
       <div className="mf-stage">
         <div className="mf-felt">
-          <div className="mf-seats">
-            {opponents.map((player) => (
-              <div key={player.seat} className={`mf-seat${player.isTurn ? ' is-turn' : ''}${player.packed ? ' is-out' : ''}`}>
-                <img src={getAvatarSrc({ avatar_url: player.avatarUrl })} alt="" />
-                <strong>{player.name}</strong>
-                <span>{player.packed ? 'Pack' : player.seen ? 'Seen' : 'Blind'}</span>
+          <div className={`mf-seats is-${opponents.length}`}>
+            {opponents.map((player, seatIndex) => (
+              <div key={player.seat} className={`mf-seat${player.isTurn ? ' is-turn' : ''}${player.packed ? ' is-out' : ''}`} style={{ '--i': seatIndex }}>
+                <div className="mf-seat-plate">
+                  <span className="mf-avatar">
+                    <img src={getAvatarSrc({ avatar_url: player.avatarUrl })} alt="" />
+                    {player.isDealer && <i>D</i>}
+                  </span>
+                  <div className="mf-seat-meta">
+                    <strong>{player.name}</strong>
+                    <span className={player.packed ? 'is-pack' : player.seen ? 'is-seen' : 'is-blind'}>
+                      {player.packed ? 'Pack' : player.seen ? 'Seen' : 'Blind'}
+                    </span>
+                  </div>
+                </div>
                 <div className="mf-mini">
-                  {player.hand.map((card) => <CardFace key={card.id} card={card} />)}
+                  {player.hand.map((card, index) => <CardFace key={card.id} card={card} index={seatIndex * 3 + index} />)}
                 </div>
               </div>
             ))}
           </div>
           <div className="mf-center">
-            {match.phase === 'shuffle' ? <span className="mf-cardback mf-deck" /> : null}
-            <small>POT</small>
-            <strong>{rupee(match.pot)}</strong>
-            <em>{match.boot > 0 ? `Blind ${rupee(match.blind)} · Chaal ${rupee(match.chaal)}` : 'Practice'}</em>
-            <p>{match.log?.[match.log.length - 1] || ''}</p>
+            {match.phase === 'shuffle' ? <span className="mf-cardback mf-deck" /> : (
+              <div className="mf-chip">
+                <small>{match.boot > 0 ? 'POT' : 'PRACTICE'}</small>
+                <strong key={match.pot}>{tableAmount(match.pot, match.boot > 0)}</strong>
+                <em>
+                  <span>Blind {tableAmount(match.blind, match.boot > 0)}</span>
+                  <span>Chaal {tableAmount(match.chaal, match.boot > 0)}</span>
+                </em>
+              </div>
+            )}
+            <p key={match.log?.[match.log.length - 1] || ''}>{match.log?.[match.log.length - 1] || ''}</p>
           </div>
         </div>
       </div>
 
       {match.phase !== 'finished' && <div className="mf-you">
-        <span>{you?.name || 'You'} · {you?.packed ? 'Packed' : you?.seen || match.phase === 'shop' ? 'Seen' : 'Blind'}</span>
+        <span>
+          {you?.name || 'You'}
+          {you?.isDealer ? ' · D' : ''}
+          {' · '}
+          {you?.packed ? 'Packed' : (match.yourLabel || 'Blind')}
+        </span>
+        {match.yourLabel && <em className="mf-hint">{match.lowWins ? 'Lowest hand wins' : 'Best hand wins'}</em>}
         <div className="mf-hand">
-          {(you?.hand || []).map((card) => (
+          {(you?.hand || []).map((card, index) => (
             <CardFace
               key={card.id}
               card={card}
+              index={index}
               selected={selected === card.id}
               onClick={choosing && !card.hidden ? () => toggle(card.id) : undefined}
             />
@@ -320,16 +404,36 @@ export default function Muflis() {
               <ActIcon name="blind" />
               <span className="mf-act-copy">
                 <b>Blind</b>
-                {match.blind ? <small>{rupee(match.blind)}</small> : null}
+                {match.blind ? <small>{tableAmount(match.blind, match.boot > 0)}</small> : null}
               </span>
             </button>
           )}
           {match.canChaal && (
             <button type="button" className="is-chaal" disabled={busy} onClick={() => act('chaal')}>
+              <ActIcon name="chaal" />
               <span className="mf-act-copy">
                 <b>Chaal</b>
-                {match.chaal ? <small>{rupee(match.chaal)}</small> : null}
+                {match.chaal ? <small>{tableAmount(match.chaal, match.boot > 0)}</small> : null}
               </span>
+            </button>
+          )}
+          {match.canSideshow && (
+            <button type="button" className="is-show" disabled={busy} onClick={() => act('sideshow')}>
+              <ActIcon name="show" />
+              <span className="mf-act-copy">
+                <b>Side</b>
+                {match.chaal ? <small>{tableAmount(match.chaal, match.boot > 0)}</small> : null}
+              </span>
+            </button>
+          )}
+          {match.canAccept && (
+            <button type="button" className="is-show" disabled={busy} onClick={() => act('accept')}>
+              <b>Accept</b>
+            </button>
+          )}
+          {match.canDeny && (
+            <button type="button" className="is-pack" disabled={busy} onClick={() => act('deny')}>
+              <b>Deny</b>
             </button>
           )}
           {match.canShow && (
@@ -352,31 +456,61 @@ export default function Muflis() {
 
       {match.phase === 'finished' && match.result && (
         <div className="mf-result">
-          <div className="mf-result-card">
-            <h2>
-              {match.result.split && match.result.youWon
-                ? 'Pot split'
-                : match.result.youWon
-                  ? 'You won'
-                  : 'Hand over'}
-            </h2>
-            <p>
-              {match.boot > 0
-                ? (match.result.youWon ? `${rupee(match.result.payout)} added` : `${rupee(match.result.staked)} in the pot`)
-                : 'Practice hand'}
-            </p>
-            <ul>
+          <div className={`mf-result-card mf-score${match.result.youWon ? ' is-won' : ''}`}>
+            <header className="mf-result-head">
+              <div>
+                <h2>
+                  {match.result.split && match.result.youWon
+                    ? 'Pot split'
+                    : match.result.youWon
+                      ? 'You won'
+                      : 'Hand over'}
+                </h2>
+                <p>{match.lowWins ? 'Lowest hand wins' : 'Best hand wins'}</p>
+              </div>
+              <div className="mf-result-pot">
+                <small>{match.boot > 0 ? 'POT' : 'PRACTICE'}</small>
+                <strong>{tableAmount(match.pot, match.boot > 0) || '0'}</strong>
+                <em>
+                  {match.boot > 0
+                    ? (match.result.youWon ? `${rupee(match.result.payout)} added` : `${rupee(match.result.staked)} stayed`)
+                    : 'Free hand'}
+                </em>
+              </div>
+            </header>
+            <ul className={`mf-result-hands is-${match.result.rows.length}${match.result.rows.some((row) => row.hand.length > 3) ? ' is-wide' : ''}`}>
               {match.result.rows.map((row) => (
-                <li key={row.seat} className={row.winner ? 'is-win' : ''}>
+                <li key={row.seat} className={`${row.winner ? 'is-win' : ''}${row.packed ? ' is-out' : ''}`}>
                   <span>{row.isYou ? 'You' : row.name}</span>
-                  <div className="mf-mini">
-                    {row.hand.map((card) => <CardFace key={card.id} card={card} />)}
-                  </div>
+                  {row.hand.length > 0 ? (
+                    <div className="mf-show">
+                      {row.hand.map((card) => <CardFace key={card.id} card={card} />)}
+                    </div>
+                  ) : (
+                    <em>Packed</em>
+                  )}
                   <strong>{row.label}</strong>
                 </li>
               ))}
             </ul>
-            <button type="button" className="mf-go" onClick={() => { setMatch(null); setError(''); }}>New table</button>
+            <button
+              type="button"
+              className="mf-go"
+              disabled={busy}
+              onClick={async () => {
+                const count = match.players?.length || players;
+                const stake = Number.isFinite(Number(match.boot)) ? Number(match.boot) : boot;
+                const kind = match.variant || variant;
+                setPlayers(count);
+                setBoot(stake);
+                setVariant(kind);
+                setOpening(true);
+                const next = await run('/muflis/start', { variant: kind, boot: stake, players: count });
+                if (!next) setOpening(false);
+              }}
+            >
+              {busy ? 'Dealing…' : 'New table'}
+            </button>
           </div>
         </div>
       )}

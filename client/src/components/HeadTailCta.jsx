@@ -33,7 +33,7 @@ export default function HeadTailCta({ onClick }) {
         <span className="rush-headtail-copy">
           <span className="rush-headtail-mode">Instant flip mode</span>
           <span className="rush-headtail-title">Head & Tail</span>
-          <span className="rush-headtail-hint">Pick side · auto flip · 15s rounds</span>
+          <span className="rush-headtail-hint">Pick side · auto flip · 21s rounds</span>
         </span>
 
         <span className="rush-headtail-action">

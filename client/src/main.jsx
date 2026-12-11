@@ -10,6 +10,7 @@ import './styles/head-tail.css';
 import './styles/call-break.css';
 import './styles/rummy.css';
 import './styles/muflis.css';
+import './styles/poker.css';
 import './styles/color.css';
 import './styles/aviator.css';
 import './styles/casino-home.css';

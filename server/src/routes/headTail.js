@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import pool from '../db/pool.js';
 import { authMiddleware } from '../middleware/auth.js';
-import { getCurrentRoundState, outcomeForRound, roundIsSettled } from '../headTail/roundClock.js';
+import { getCurrentRoundState, outcomeForRound, roundIsSettled, ROUND_MS, ROUND_SECONDS } from '../headTail/roundClock.js';
 
 const router = Router();
 
@@ -11,7 +11,7 @@ const DEFAULT_CONFIG = {
   betOptions: [10, 25, 50, 100, 250, 500],
   winMultiplier: 2,
   commissionRate: 5,
-  betSeconds: 15,
+  betSeconds: ROUND_SECONDS,
   urgentSeconds: 5,
   betCloseSeconds: 5,
 };
@@ -31,8 +31,8 @@ function deductStake(balance, bonusBalance, amount) {
 
 function normalizeHeadTailConfig(raw) {
   const c = { ...DEFAULT_CONFIG, ...(raw || {}) };
-  c.betSeconds = 15;
-  c.betCloseSeconds = Math.min(14, Math.max(0, Number(c.betCloseSeconds ?? c.betLockSeconds) || 5));
+  c.betSeconds = ROUND_SECONDS;
+  c.betCloseSeconds = Math.min(ROUND_SECONDS - 1, Math.max(0, Number(c.betCloseSeconds ?? c.betLockSeconds) || 5));
   c.urgentSeconds = Math.min(c.betSeconds, Math.max(1, Number(c.urgentSeconds) || 5));
   return c;
 }
@@ -106,7 +106,7 @@ router.post('/play', authMiddleware, async (req, res) => {
     const config = await getConfig(client);
     const round = getCurrentRoundState(config);
     const requested = req.body.roundId != null ? Number(req.body.roundId) : null;
-    const msIntoRound = Date.now() % 15000;
+    const msIntoRound = Date.now() % ROUND_MS;
     const closingRound = requested != null && requested === round.roundId - 1 && msIntoRound < 1600;
     const flipMoment = round.secondsLeft <= 1 || closingRound;
     if (!round.betsOpen && !flipMoment) {

@@ -530,6 +530,7 @@ const ADMIN_GAMES = [
   { id: 'call-break', name: 'Call Break', blurb: 'Spades matches', unit: 'matches' },
   { id: 'rummy', name: 'Rummy', blurb: 'Points rummy tables', unit: 'matches' },
   { id: 'muflis', name: 'Mufliss', blurb: 'Teen Patti Mufliss tables', unit: 'matches' },
+  { id: 'poker', name: 'Hold\'em', blurb: 'Texas Hold\'em tables', unit: 'matches' },
   { id: 'head-tail', name: 'Head & Tail', blurb: 'Coin flip rounds', unit: 'rounds' },
   { id: 'color', name: 'Color', blurb: 'Color, number, and size bets', unit: 'bets' },
 ];
@@ -627,6 +628,25 @@ async function gameSummary(id) {
                 COALESCE(SUM(payout), 0) AS payout,
                 MAX(updated_at) AS last_at
          FROM muflis_matches`
+      );
+      return result.rows[0];
+    } catch (err) {
+      if (err.code === '42P01') {
+        return { rounds: 0, today: 0, active: 0, stake: 0, payout: 0, last_at: null };
+      }
+      throw err;
+    }
+  }
+  if (id === 'poker') {
+    try {
+      const result = await pool.query(
+        `SELECT COUNT(*)::int AS rounds,
+                COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours')::int AS today,
+                COUNT(*) FILTER (WHERE status = 'active')::int AS active,
+                COALESCE(SUM(bet_amount), 0) AS stake,
+                COALESCE(SUM(payout), 0) AS payout,
+                MAX(updated_at) AS last_at
+         FROM poker_matches`
       );
       return result.rows[0];
     } catch (err) {
@@ -796,6 +816,31 @@ async function gameActivity(id) {
         `SELECT m.id, m.status, m.bet_amount, m.payout, m.won, m.updated_at, u.username,
                 m.state->>'phase' AS phase
          FROM muflis_matches m
+         JOIN users u ON u.id = m.user_id
+         ORDER BY m.updated_at DESC
+         LIMIT 80`
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        at: stamp(row.updated_at),
+        player: row.username,
+        action: row.phase || row.status,
+        stake: money(row.bet_amount),
+        result: row.status === 'finished' ? outcome(row.won) : 'Playing',
+        payout: money(row.payout),
+      }));
+    } catch (err) {
+      if (err.code === '42P01') return [];
+      throw err;
+    }
+  }
+
+  if (id === 'poker') {
+    try {
+      const result = await pool.query(
+        `SELECT m.id, m.status, m.bet_amount, m.payout, m.won, m.updated_at, u.username,
+                m.state->>'phase' AS phase
+         FROM poker_matches m
          JOIN users u ON u.id = m.user_id
          ORDER BY m.updated_at DESC
          LIMIT 80`

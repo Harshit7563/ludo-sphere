@@ -26,6 +26,18 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const guest = async () => {
+    let deviceId = localStorage.getItem('ludo_guest_id');
+    if (!deviceId) {
+      deviceId = (crypto.randomUUID?.() || Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 16);
+      localStorage.setItem('ludo_guest_id', deviceId);
+    }
+    const data = await api('/auth/guest', { method: 'POST', body: JSON.stringify({ deviceId }) });
+    localStorage.setItem('token', data.token);
+    setUser(data.user);
+    return data;
+  };
+
   const register = async (form) => {
     const payload = {
       username: form.username?.trim(),
@@ -48,7 +60,7 @@ export function AuthProvider({ children }) {
   const refreshUser = () => api('/auth/me').then(setUser);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser, setUser }}>
+    <AuthContext.Provider value={{ user, loading, login, guest, register, logout, refreshUser, setUser }}>
       {children}
     </AuthContext.Provider>
   );

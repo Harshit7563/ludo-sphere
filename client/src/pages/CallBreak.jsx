@@ -108,17 +108,25 @@ function Seat({ player, seconds, taking, side = 'top' }) {
   const bid = player.bid == null ? '–' : player.bid;
   return (
     <div className={`cb-seat is-${side}${player.isTurn ? ' is-turn' : ''}${player.isDealer ? ' is-dealer' : ''}${taking ? ' is-taking' : ''}`}>
-      <span className="cb-avatar" aria-hidden>
-        <img src={seatAvatar(player)} alt="" />
-      </span>
-      <span className="cb-seat-meta">
-        <span className="cb-seat-name">{player.name}</span>
-        <span className="cb-pips">
-          <span>{player.tricks}/{bid}</span>
+      <div className="cb-seat-plate">
+        <span className="cb-avatar" aria-hidden>
+          <img src={seatAvatar(player)} alt="" />
+          {player.isDealer && <i>D</i>}
         </span>
-        <span className="cb-seat-total">{player.total} pts</span>
-        {player.isTurn && seconds != null && <span className={`cb-seconds${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
-      </span>
+        <span className="cb-seat-meta">
+          <span className="cb-seat-name">{player.name}</span>
+          <span className="cb-pips">
+            <span>{player.tricks}/{bid}</span>
+          </span>
+          <span className="cb-seat-total">{player.total} pts</span>
+          {player.isTurn && seconds != null && <span className={`cb-seconds${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
+        </span>
+      </div>
+      <div className="cb-fan" aria-hidden>
+        <span className="cb-back" />
+        <span className="cb-back" />
+        <span className="cb-back" />
+      </div>
     </div>
   );
 }
@@ -466,7 +474,6 @@ export default function CallBreak() {
       onBack={goBack}
       end={(
         <>
-        <GameSoundToggle />
         <button type="button" className="cb-settings" aria-label="Settings" onClick={() => setSettingsOpen(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
             <path
@@ -476,6 +483,7 @@ export default function CallBreak() {
             />
           </svg>
         </button>
+        <GameSoundToggle />
         </>
       )}
     >

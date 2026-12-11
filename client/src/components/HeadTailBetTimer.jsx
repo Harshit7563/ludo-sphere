@@ -1,7 +1,7 @@
 export default function HeadTailBetTimer({
   secondsLeft,
   visible,
-  totalSeconds = 15,
+  totalSeconds = 21,
   closeSeconds = 5,
   betsOpen = true,
 }) {

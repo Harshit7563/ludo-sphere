@@ -67,7 +67,7 @@ export default function AdminSettings() {
         <div style={{ display: 'grid', gap: 10 }}>
           <label className="admin-muted" style={{ fontSize: 12 }}>
             Bet timer (seconds)
-            <input className="input" type="number" id="ht-betSeconds" defaultValue={ht.betSeconds ?? 15} min={5} max={60} style={{ marginTop: 4 }} />
+            <input className="input" type="number" id="ht-betSeconds" defaultValue={ht.betSeconds ?? 21} min={5} max={60} style={{ marginTop: 4 }} />
           </label>
           <label className="admin-muted" style={{ fontSize: 12 }}>
             Urgent warning (seconds left)

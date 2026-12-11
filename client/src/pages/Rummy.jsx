@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import SubPageShell from '../components/SubPageShell';
@@ -10,6 +10,28 @@ import GameSoundToggle from '../components/GameSoundToggle';
 
 const PLAYERS = [2, 3, 4, 5, 6];
 const POINTS = [0, 0.1, 0.25, 0.5, 1, 2, 5];
+const SHUFFLE_MS = 1600;
+const DEAL_MS = 1650;
+const DEAL_SPOTS = {
+  1: [{ x: '46%', y: '10%' }],
+  2: [{ x: '8%', y: '24%' }, { x: '82%', y: '24%' }],
+  3: [{ x: '6%', y: '32%' }, { x: '46%', y: '8%' }, { x: '82%', y: '32%' }],
+  4: [{ x: '5%', y: '34%' }, { x: '24%', y: '8%' }, { x: '66%', y: '8%' }, { x: '84%', y: '34%' }],
+  5: [{ x: '3%', y: '36%' }, { x: '18%', y: '10%' }, { x: '46%', y: '5%' }, { x: '70%', y: '10%' }, { x: '86%', y: '36%' }],
+};
+
+function dealFlights(opponents) {
+  const spots = DEAL_SPOTS[opponents] || DEAL_SPOTS[1];
+  const cards = [];
+  let delay = 0;
+  for (let round = 0; round < 3; round += 1) {
+    spots.forEach((spot, index) => {
+      cards.push({ id: `${index}-${round}`, x: spot.x, y: spot.y, delay });
+      delay += 90;
+    });
+  }
+  return cards;
+}
 
 function rupee(amount) {
   const value = Number(amount) || 0;
@@ -31,15 +53,35 @@ function DealLoading() {
   );
 }
 
+function localBox(el, root) {
+  if (!el || !root) return null;
+  const rect = el.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const style = getComputedStyle(root);
+  const matrix = new DOMMatrix(style.transform === 'none' ? undefined : style.transform);
+  if (matrix.isIdentity) {
+    const rootRect = root.getBoundingClientRect();
+    return { x: cx - w / 2 - rootRect.left, y: cy - h / 2 - rootRect.top, w, h };
+  }
+  const origin = style.transformOrigin.split(' ');
+  const ox = parseFloat(origin[0]) || 0;
+  const oy = parseFloat(origin[1]) || 0;
+  const point = matrix.inverse().transformPoint(new DOMPoint(cx - (root.offsetLeft + ox), cy - (root.offsetTop + oy)));
+  return { x: point.x + ox - w / 2, y: point.y + oy - h / 2, w, h };
+}
+
 function CardFace({ card, tiny, faceDown }) {
   if (!card) return null;
   if (faceDown) return <span className={`ry-back-card ry-card${tiny ? ' is-tiny' : ''}`} />;
   if (card.joker) {
     return (
       <span className={`ry-card is-joker${tiny ? ' is-tiny' : ''}`}>
-        <span className="ry-corner"><strong>J</strong><em>★</em></span>
-        <em className="ry-pip">Joker</em>
-        <span className="ry-corner is-foot"><strong>J</strong><em>★</em></span>
+        <span className="ry-corner"><strong>J</strong></span>
+        <em className="ry-pip" aria-hidden>★</em>
+        <span className="ry-corner is-foot"><strong>J</strong></span>
       </span>
     );
   }
@@ -68,8 +110,17 @@ export default function Rummy() {
   const [leaveAsk, setLeaveAsk] = useState(false);
   const [opening, setOpening] = useState(false);
   const [flipping, setFlipping] = useState(false);
+  const [introStep, setIntroStep] = useState('shuffle');
+  const [flight, setFlight] = useState(null);
+  const [holdId, setHoldId] = useState(null);
   const runRef = useRef(null);
   const tossedRef = useRef(null);
+  const liveRef = useRef(null);
+  const closedRef = useRef(null);
+  const openRef = useRef(null);
+  const cardNodes = useRef(new Map());
+  const pendingRef = useRef(null);
+  const flightRef = useRef(null);
 
   const apply = (data) => {
     if (!data) return null;
@@ -121,9 +172,20 @@ export default function Rummy() {
   }, [handKey, groupKey, match?.phase]);
 
   useEffect(() => {
+    if (match && match.phase !== 'toss') setOpening(false);
+  }, [match?.id, match?.phase]);
+
+  useEffect(() => {
+    if (match?.phase !== 'toss') return undefined;
+    setIntroStep('shuffle');
+    const dealTimer = setTimeout(() => setIntroStep('deal'), SHUFFLE_MS);
+    return () => clearTimeout(dealTimer);
+  }, [match?.id, match?.phase]);
+
+  useEffect(() => {
     if (match?.phase !== 'toss') return undefined;
     tossedRef.current = match.id;
-    const timer = setTimeout(() => runRef.current?.('/rummy/ready'), 1800);
+    const timer = setTimeout(() => runRef.current?.('/rummy/ready'), SHUFFLE_MS + DEAL_MS);
     return () => clearTimeout(timer);
   }, [match?.id, match?.phase]);
 
@@ -145,8 +207,8 @@ export default function Rummy() {
   useEffect(() => {
     if (!match) return undefined;
     const waiting = match.phase === 'show' && match.declarer !== 0;
-    const playing = match.yourTurn && (match.phase === 'pick' || match.phase === 'discard');
-    const ms = waiting ? match.showLeftMs : playing ? match.turnLeftMs : null;
+    const inTurn = match.phase === 'pick' || match.phase === 'discard';
+    const ms = waiting ? match.showLeftMs : inTurn ? match.turnLeftMs : null;
     if (ms == null) {
       setSeconds(null);
       return undefined;
@@ -156,7 +218,7 @@ export default function Rummy() {
     const timer = setInterval(() => {
       const left = ms - (Date.now() - started);
       setSeconds(Math.max(0, Math.ceil(left / 1000)));
-      if (left <= 0) {
+      if (left <= 0 && (waiting || match.yourTurn)) {
         clearInterval(timer);
         runRef.current?.('/rummy/timeout');
       }
@@ -173,6 +235,60 @@ export default function Rummy() {
     if (match?.phase !== 'finished' || !match.result) return;
     soundEngine.play(match.result.youWon ? 'win' : 'lose');
   }, [match?.id, match?.phase, match?.result?.youWon]);
+
+  useLayoutEffect(() => {
+    const pending = pendingRef.current;
+    if (!pending || !liveRef.current) return undefined;
+    const destEl = pending.kind === 'pick' ? cardNodes.current.get(pending.card.id) : openRef.current;
+    if (!destEl) return undefined;
+    const to = localBox(destEl, liveRef.current);
+    if (!to) return undefined;
+    pendingRef.current = null;
+    setFlight({
+      card: pending.card,
+      faceDown: pending.faceDown,
+      kind: pending.kind,
+      from: pending.from,
+      to,
+      token: pending,
+    });
+    return () => {
+      if (!pending.done && pendingRef.current == null) pendingRef.current = pending;
+    };
+  }, [groups, match?.openCard?.id]);
+
+  useLayoutEffect(() => {
+    const el = flightRef.current;
+    if (!el || !flight) return undefined;
+    const dx = flight.from.x - flight.to.x;
+    const dy = flight.from.y - flight.to.y;
+    const sx = flight.to.w ? flight.from.w / flight.to.w : 1;
+    const sy = flight.to.h ? flight.from.h / flight.to.h : 1;
+    const anim = el.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy}) rotate(-3deg)`, offset: 0 },
+      { transform: `translate(${dx * 0.46}px, ${dy * 0.4 - 26}px) scale(${(sx + 1.03) / 2}, ${(sy + 1.03) / 2}) rotate(2deg)`, offset: 0.42 },
+      { transform: 'translate(0px, 0px) scale(1, 1) rotate(0deg)', offset: 1 },
+    ], {
+      duration: 520,
+      easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+      fill: 'both',
+    });
+    let stopped = false;
+    const finish = () => {
+      if (stopped) return;
+      stopped = true;
+      if (flight.token) flight.token.done = true;
+      setFlight(null);
+      setHoldId(null);
+    };
+    anim.onfinish = finish;
+    const timer = setTimeout(finish, 700);
+    return () => {
+      stopped = true;
+      anim.cancel();
+      clearTimeout(timer);
+    };
+  }, [flight]);
 
   const toggle = (id) => {
     soundEngine.play('cardTap');
@@ -202,15 +318,30 @@ export default function Rummy() {
 
   const pick = async (source) => {
     soundEngine.unlock();
+    const from = localBox(source === 'open' ? openRef.current : closedRef.current, liveRef.current);
+    const before = new Set((match?.yourHand || []).map((card) => card.id));
     const next = await run('/rummy/pick', { source });
-    if (next) soundEngine.play('cardPlace');
+    if (!next || !from) return;
+    const card = (next.yourHand || []).find((item) => !before.has(item.id));
+    if (!card) return;
+    setHoldId(card.id);
+    pendingRef.current = { kind: 'pick', card, faceDown: false, from, done: false };
+    soundEngine.play('cardPlace');
   };
 
   const discard = async () => {
     if (selected.length !== 1) return;
     const cardId = selected[0];
+    const card = groups.flat().find((item) => item.id === cardId);
+    const from = localBox(cardNodes.current.get(cardId), liveRef.current);
+    setHoldId(cardId);
     const next = await run('/rummy/discard', { cardId, groups: idGroups(cardId) });
-    if (next) soundEngine.play('cardPlace');
+    if (!next || !from || !card) {
+      setHoldId(null);
+      return;
+    }
+    pendingRef.current = { kind: 'discard', card, faceDown: false, from, done: false };
+    soundEngine.play('cardPlace');
   };
 
   const declare = async () => {
@@ -222,23 +353,31 @@ export default function Rummy() {
   const inGame = match && match.phase !== 'finished';
   const you = match?.players?.find((player) => player.isYou);
   const yourDiscard = match?.phase === 'discard' && match.yourTurn;
+  const yourPlay = Boolean(match?.yourTurn && (match.phase === 'pick' || match.phase === 'discard'));
+  const turnName = match?.players?.find((player) => player.isTurn && !player.isYou)?.name;
+  const intro = match?.phase === 'toss' ? introStep : null;
+  const opponentCount = match?.players?.filter((player) => !player.isYou).length || 1;
   const prompt = !match
     ? ''
-    : match.phase === 'toss'
+    : intro === 'shuffle'
+      ? 'Shuffling'
+      : intro === 'deal'
+        ? 'Dealing'
+        : match.phase === 'toss'
       ? 'Toss'
       : match.phase === 'show'
-        ? 'Show your groups'
+        ? (match.declarer === 0 ? 'Waiting for the table' : 'Show your groups')
         : match.yourTurn && match.phase === 'pick'
-          ? 'Pick a card'
+          ? 'Your turn · Pick a card'
           : match.yourTurn && match.phase === 'discard'
-            ? 'Discard one card'
-            : (match.log?.[match.log.length - 1] || 'Points Rummy');
+            ? 'Your turn · Discard'
+            : turnName
+              ? `${turnName}'s turn`
+              : 'Points Rummy';
 
-  const loading = match ? match.phase === 'toss' : opening;
-  const shuffling = match?.phase === 'toss';
   const table = (opening || match) && createPortal(
-    <div className={`ry-live${shuffling ? ' is-shuffle' : ''}${flipping ? ' is-flip' : ''}`} onPointerDown={() => soundEngine.unlock()}>
-      {loading || !match ? <DealLoading /> : (
+    <div ref={liveRef} className={`ry-live${intro === 'shuffle' ? ' is-mix' : ''}${intro === 'deal' ? ' is-deal' : ''}${flipping ? ' is-flip' : ''}${yourPlay ? ' is-you' : ''}${match?.yourTurn && match?.phase === 'pick' ? ' is-pick' : ''}`} onPointerDown={() => soundEngine.unlock()}>
+      {!match ? <DealLoading /> : (
       <>
       <header className="ry-bar">
         <button
@@ -256,8 +395,8 @@ export default function Rummy() {
         <span className="ry-pill">Wild {match.wildRank === 'A' && match.wildCard?.joker ? 'A' : match.wildRank}</span>
         {match.phase !== 'finished' && (
           <span className="ry-pill ry-score" aria-label="Your points">
+            <em>You</em>
             <strong>{you?.out ? you.points : (match.yourPoints ?? 0)}</strong>
-            <em>pts</em>
           </span>
         )}
         {seconds != null && <span className={`ry-pill ry-timer${seconds <= 10 ? ' is-low' : ''}`}>{seconds}s</span>}
@@ -267,31 +406,61 @@ export default function Rummy() {
 
       <div className="ry-stage">
         <div className="ry-felt">
-          <div className="ry-seats">
+          <div className={`ry-seats is-${match.players.filter((player) => !player.isYou).length}`}>
             {match.players.filter((player) => !player.isYou).map((player) => (
               <div key={player.seat} className={`ry-seat${player.isTurn ? ' is-turn' : ''}${player.out ? ' is-out' : ''}`}>
-                <img src={getAvatarSrc({ avatar_url: player.avatarUrl })} alt="" />
-                <strong>{player.name}</strong>
-                <span>{player.out ? `${player.points} pts` : `${player.cards}`}</span>
+                <div className="ry-seat-plate">
+                  <span className="ry-avatar">
+                    <img src={getAvatarSrc({ avatar_url: player.avatarUrl })} alt="" />
+                  </span>
+                  <span className="ry-seat-meta">
+                    <strong>{player.name}</strong>
+                    <em>{player.out ? `${player.points} pts` : player.isTurn ? 'Turn' : `${player.cards} cards`}</em>
+                  </span>
+                </div>
+                {!player.out && (
+                  <div className="ry-fan" aria-hidden>
+                    <span className="ry-back-card" />
+                    <span className="ry-back-card" />
+                    <span className="ry-back-card" />
+                  </div>
+                )}
               </div>
             ))}
           </div>
-          <button type="button" className="ry-slot ry-slot-closed" disabled={busy || !(match.yourTurn && match.phase === 'pick')} onClick={() => pick('closed')} aria-label={`Closed deck, ${match.closedCount} cards`}>
-            <span className={`ry-deck-stack${shuffling ? ' is-shuffle' : ''}`}>
+          <button ref={closedRef} type="button" className="ry-slot ry-slot-closed" disabled={busy || !(match.yourTurn && match.phase === 'pick')} onClick={() => pick('closed')} aria-label={`Closed deck, ${match.closedCount} cards`}>
+            <span className={`ry-deck-stack${intro === 'shuffle' ? ' is-shuffle' : ''}`}>
               <span className="ry-back-card" />
               <span className="ry-back-card" />
               <span className="ry-back-card" />
             </span>
+            <em className="ry-slot-name">Closed</em>
           </button>
-          <button type="button" className="ry-slot ry-slot-open" disabled={busy || !(match.yourTurn && match.phase === 'pick' && match.canPickOpen)} onClick={() => pick('open')} aria-label="Open deck">
-            {match.openCard ? <CardFace card={match.openCard} faceDown={shuffling} /> : <span className="ry-empty">Open</span>}
+          <button ref={openRef} type="button" className={`ry-slot ry-slot-open${flight?.kind === 'discard' ? ' is-hold' : ''}`} disabled={busy || !(match.yourTurn && match.phase === 'pick' && match.canPickOpen)} onClick={() => pick('open')} aria-label="Open deck">
+            {match.openCard ? <CardFace card={match.openCard} faceDown={Boolean(intro)} /> : <span className="ry-empty">Open</span>}
+            <em className="ry-slot-name">Open</em>
           </button>
           <div className="ry-slot ry-slot-wild" aria-label="Wild card">
-            <CardFace card={match.wildCard} faceDown={shuffling} />
+            <CardFace card={match.wildCard} faceDown={Boolean(intro)} />
+            <em className="ry-slot-name">Wild</em>
           </div>
           {match.finishCard && (
             <div className="ry-slot ry-slot-finish" aria-label="Finish card">
               <CardFace card={match.finishCard} />
+            </div>
+          )}
+          {intro === 'shuffle' && (
+            <div className="ry-mix" aria-hidden>
+              {Array.from({ length: 10 }, (_, i) => (
+                <span key={i} className="ry-back-card" style={{ '--i': i }} />
+              ))}
+            </div>
+          )}
+          {intro === 'deal' && (
+            <div className="ry-deal-layer" aria-hidden>
+              {dealFlights(opponentCount).map((card) => (
+                <span key={card.id} className="ry-deal-fly" style={{ '--x': card.x, '--y': card.y, '--delay': `${card.delay}ms` }} />
+              ))}
             </div>
           )}
         </div>
@@ -320,19 +489,23 @@ export default function Rummy() {
                       style={{ flexGrow: piece.cards.length }}
                     >
                       <div className="ry-group-cards">
-                        {piece.cards.map((card) => {
+                        {(piece.kind === 'pure' || piece.kind === 'impure' ? sequenceOrder(piece.cards) : piece.cards).map((card) => {
                           const order = dealIndex;
                           dealIndex += 1;
                           return (
                             <button
                               key={card.id}
                               type="button"
+                              ref={(node) => {
+                                if (node) cardNodes.current.set(card.id, node);
+                                else cardNodes.current.delete(card.id);
+                              }}
                               style={{ '--i': order }}
-                              className={selected.includes(card.id) ? 'is-on' : ''}
-                              onClick={() => shuffling ? undefined : toggle(card.id)}
+                              className={`${selected.includes(card.id) ? 'is-on' : ''}${holdId === card.id ? ' is-hold' : ''}`}
+                              onClick={() => intro ? undefined : toggle(card.id)}
                             >
-                              <CardFace card={card} faceDown={shuffling} />
-                              {!shuffling && isWildFace(card, match) && <i>W</i>}
+                              <CardFace card={card} faceDown={Boolean(intro)} />
+                              {!intro && !card.joker && card.rank === match.wildRank && <i>J</i>}
                             </button>
                           );
                         })}
@@ -345,7 +518,7 @@ export default function Rummy() {
             ));
             })()}
           </div>
-          {!shuffling && <div className="ry-actions">
+          {!intro && <div className="ry-actions">
             {match.phase === 'pick' && match.yourTurn && (
               <button type="button" className="is-drop" disabled={busy} onClick={() => run('/rummy/drop')}>Drop</button>
             )}
@@ -362,22 +535,47 @@ export default function Rummy() {
 
       {match.phase === 'finished' && match.result && (
         <div className="ry-result">
-          <div className="ry-result-card">
-            <h2>{match.result.youWon ? 'You won' : `${match.result.winnerName || 'The table'} won`}</h2>
-            <p>
-              {match.pointValue > 0
-                ? (match.result.youWon ? `${rupee(match.result.payout)} added` : `${rupee(match.result.loss)} lost`)
-                : 'Practice hand'}
-            </p>
-            <ul>
+          <div className={`ry-result-card ry-scoreboard${match.result.youWon ? ' is-won' : ''}`}>
+            <header className="ry-score-head">
+              <div>
+                <h2>{match.result.youWon ? 'You won' : 'Hand over'}</h2>
+                <p>{match.result.youWon ? 'Lowest points' : `${match.result.winnerName || 'The table'} won`}</p>
+              </div>
+              <div className="ry-result-pot">
+                <small>{match.pointValue > 0 ? 'POINTS' : 'PRACTICE'}</small>
+                <strong>{match.result.yourPoints}</strong>
+                <em>
+                  {match.pointValue > 0
+                    ? (match.result.youWon ? `${rupee(match.result.payout)} added` : `${rupee(match.result.loss)} lost`)
+                    : 'Free hand'}
+                </em>
+              </div>
+            </header>
+            <ul className={`ry-score-row is-${match.result.rows.length}`}>
               {match.result.rows.map((row) => (
-                <li key={row.seat}>
-                  <span>{row.name}</span>
-                  <strong>{row.points} pts{row.reason && row.reason !== 'winner' && row.reason !== 'show' ? ` · ${row.reason}` : ''}</strong>
+                <li key={row.seat} className={row.reason === 'winner' ? 'is-win' : ''}>
+                  <span>{row.seat === 0 ? 'You' : row.name}</span>
+                  <strong>{row.points}</strong>
+                  <em>{{ first: 'Drop', middle: 'Drop', timeout: 'Time', invalid: 'Invalid' }[row.reason] || 'pts'}</em>
                 </li>
               ))}
             </ul>
-            <button type="button" className="ry-go" onClick={() => { setMatch(null); setOpening(false); setError(''); }}>New table</button>
+            <button
+              type="button"
+              className="ry-go"
+              disabled={busy}
+              onClick={async () => {
+                const count = match.players?.length || players;
+                const value = Number.isFinite(Number(match.pointValue)) ? Number(match.pointValue) : pointValue;
+                setPlayers(count);
+                setPointValue(value);
+                setOpening(true);
+                const next = await run('/rummy/start', { pointValue: value, players: count });
+                if (!next) setOpening(false);
+              }}
+            >
+              {busy ? 'Dealing…' : 'New table'}
+            </button>
           </div>
         </div>
       )}
@@ -395,6 +593,21 @@ export default function Rummy() {
         </div>
       )}
       </>
+      )}
+      {flight && (
+        <div
+          ref={flightRef}
+          className="ry-flight"
+          style={{
+            left: flight.to.x,
+            top: flight.to.y,
+            width: flight.to.w,
+            height: flight.to.h,
+            transform: `translate(${flight.from.x - flight.to.x}px, ${flight.from.y - flight.to.y}px) scale(${flight.to.w ? flight.from.w / flight.to.w : 1}, ${flight.to.h ? flight.from.h / flight.to.h : 1})`,
+          }}
+        >
+          <CardFace card={flight.card} faceDown={flight.faceDown} />
+        </div>
       )}
     </div>,
     document.body,
@@ -491,11 +704,6 @@ export default function Rummy() {
 }
 
 
-function isWildFace(card, match) {
-  if (!card || !match) return false;
-  return card.joker || card.rank === match.wildRank;
-}
-
 const RANK_HIGH = { A: 14, K: 13, Q: 12, J: 11, 10: 10, 9: 9, 8: 8, 7: 7, 6: 6, 5: 5, 4: 4, 3: 3, 2: 2 };
 const RANK_LOW = { ...RANK_HIGH, A: 1 };
 const MELD_LABEL = { pure: 'Pure sequence', impure: 'Sequence', set: 'Set' };
@@ -573,6 +781,15 @@ function meldKind(cards, wildRank) {
   if (pure) return 'pure';
   if (impure) return 'impure';
   return null;
+}
+
+function sequenceOrder(cards) {
+  const jokers = cards.filter((card) => card.joker);
+  const faces = cards.filter((card) => !card.joker);
+  const useLow = faces.some((card) => card.rank === 'A') && faces.some((card) => card.rank === '2');
+  const table = useLow ? RANK_LOW : RANK_HIGH;
+  faces.sort((a, b) => (table[a.rank] || 0) - (table[b.rank] || 0));
+  return faces.concat(jokers);
 }
 
 function handRows(groups, wildRank, madeKeys) {

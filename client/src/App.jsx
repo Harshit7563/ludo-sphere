@@ -27,6 +27,7 @@ import Color from './pages/Color';
 import Aviator from './pages/Aviator';
 import Rummy from './pages/Rummy';
 import Muflis from './pages/Muflis';
+import Poker from './pages/Poker';
 
 import ProtectedRoute from './layouts/ProtectedRoute';
 import UserLayout from './layouts/UserLayout';
@@ -84,6 +85,7 @@ function AppRoutes() {
           <Route path="/aviator" element={<Aviator />} />
           <Route path="/rummy" element={<Rummy />} />
           <Route path="/muflis" element={<Muflis />} />
+          <Route path="/poker" element={<Poker />} />
           <Route path="/game/:roomCode" element={<GameBoard />} />
         </Route>
       </Route>

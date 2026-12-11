@@ -42,7 +42,7 @@ async function seed() {
        ('daily_reward', '{"amount": 10}'),
        ('entry_fees', '{"min": 10, "max": 10000}'),
        ('turn_timer', '{"seconds": 30}'),
-       ('head_tail', '{"minBet":10,"maxBet":5000,"betOptions":[10,25,50,100,250,500],"winMultiplier":2,"commissionRate":5,"betSeconds":15,"urgentSeconds":5,"betCloseSeconds":5}'),
+       ('head_tail', '{"minBet":10,"maxBet":5000,"betOptions":[10,25,50,100,250,500],"winMultiplier":2,"commissionRate":5,"betSeconds":21,"urgentSeconds":5,"betCloseSeconds":5}'),
        ('scrolling_banner', '{"enabled": true}')
        ON CONFLICT (key) DO NOTHING`
     );

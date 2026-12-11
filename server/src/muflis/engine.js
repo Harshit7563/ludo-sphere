@@ -228,12 +228,13 @@ function nextActive(match, from) {
 
 function pay(match, player, amount) {
   const stake = round2(amount);
-  if (stake > 0 && player.seat === 0 && (Number(match.bank) || 0) + 0.001 < stake) {
+  if (stake <= 0) return;
+  if (match.boot > 0 && player.seat === 0 && (Number(match.bank) || 0) + 0.001 < stake) {
     throw new Error('Insufficient balance');
   }
   player.paid = round2(player.paid + stake);
   match.pot = round2(match.pot + stake);
-  if (player.seat === 0 && stake > 0) match.charge = round2((match.charge || 0) + stake);
+  if (match.boot > 0 && player.seat === 0) match.charge = round2((match.charge || 0) + stake);
 }
 
 function face(card) {
@@ -292,7 +293,7 @@ function finish(match) {
     reason: showdown ? 'show' : 'last',
     rows: match.players.map((player) => {
       const winner = winners.includes(player.seat);
-      const reveal = player.seat === 0 || (showdown && !player.packed);
+      const reveal = player.seat === 0 || winner || (showdown && !player.packed);
       return {
         seat: player.seat,
         name: player.name,
@@ -373,8 +374,24 @@ function afterBet(match, seat) {
 }
 
 function stakeFor(match, player) {
-  if (match.boot <= 0) return 0;
+  if (!match.chaal) return 0;
   return player.seen ? match.chaal : round2(match.chaal / 2);
+}
+
+function previousLive(match, from) {
+  const count = match.players.length;
+  for (let step = 1; step < count; step += 1) {
+    const seat = (from - step + count) % count;
+    if (!match.players[seat].packed) return match.players[seat];
+  }
+  return null;
+}
+
+function muflisBetter(match, cardsA, cardsB) {
+  const diff = cmpKey(scoreHand(match.variant, cardsA), scoreHand(match.variant, cardsB));
+  if (!diff) return 0;
+  const low = lowerWins(match.variant);
+  return (low ? diff < 0 : diff > 0) ? 1 : -1;
 }
 
 function shopAct(match, player, action, cardId) {
@@ -408,6 +425,38 @@ function shopAct(match, player, action, cardId) {
 function betAct(match, player, action) {
   if (match.turn !== player.seat) throw new Error('Not your turn');
   const who = player.seat === 0 ? 'You' : player.name;
+  if (match.sideshow) {
+    if (match.sideshow.target !== player.seat) throw new Error('Waiting for the side show');
+    if (action === 'pack') {
+      const asker = match.sideshow.asker;
+      player.packed = true;
+      match.sideshow = null;
+      note(match, `${who} packed`);
+      afterBet(match, asker);
+      return;
+    }
+    if (action !== 'accept' && action !== 'deny') throw new Error('Accept or deny the side show');
+    const ask = match.sideshow;
+    const asker = match.players[ask.asker];
+    match.sideshow = null;
+    if (action === 'deny') {
+      note(match, `${who} denied the side show`);
+      afterBet(match, ask.asker);
+      return;
+    }
+    const cmp = muflisBetter(match, asker.hand, player.hand);
+    if (cmp > 0) {
+      player.packed = true;
+      note(match, `${who} lost the side show`);
+    } else if (cmp < 0) {
+      asker.packed = true;
+      note(match, `${asker.seat === 0 ? 'You' : asker.name} lost the side show`);
+    } else {
+      note(match, 'Side show was a tie');
+    }
+    afterBet(match, ask.asker);
+    return;
+  }
   if (action === 'see') {
     if (player.seen) throw new Error('Cards already seen');
     player.seen = true;
@@ -422,9 +471,23 @@ function betAct(match, player, action) {
     return;
   }
   if (action === 'show') {
+    if (!player.seen) throw new Error('See the cards first');
     if (activePlayers(match).length !== 2) throw new Error('Show is only when two players remain');
+    pay(match, player, stakeFor(match, player));
     note(match, `${who} asked for show`);
     finish(match);
+    return;
+  }
+  if (action === 'sideshow') {
+    if (!player.seen) throw new Error('See the cards first');
+    if (activePlayers(match).length < 3) throw new Error('Show when two players remain');
+    const prev = previousLive(match, player.seat);
+    if (!prev?.seen) throw new Error('The player before you is still blind');
+    pay(match, player, stakeFor(match, player));
+    match.sideshow = { asker: player.seat, target: prev.seat };
+    match.turn = prev.seat;
+    match.turnDeadline = prev.seat === 0 ? Date.now() + TURN_MS : null;
+    note(match, `${who} asked ${prev.seat === 0 ? 'you' : prev.name} for a side show`);
     return;
   }
   if (action === 'blind') {
@@ -472,11 +535,11 @@ function bestDiscard(hand) {
 function wantsToStay(match, cards) {
   if (match.variant === 'classic') {
     const key = classicKey(cards);
-    return key[0] === 1 && key[1] <= 11;
+    return key[0] === 1 && key[1] <= 13;
   }
-  if (match.variant === 'lowest-card') return cards[0].value <= 8;
+  if (match.variant === 'lowest-card') return cards[0].value <= 10;
   if (match.variant === 'lowest-count' || match.variant === 'shop-easy' || match.variant === 'shop-normal') {
-    return cards.reduce((total, card) => total + card.points, 0) <= 16;
+    return cards.reduce((total, card) => total + card.points, 0) <= 20;
   }
   return scoreHand(match.variant, cards)[0] >= 2;
 }
@@ -493,14 +556,20 @@ function botPlay(match, seat) {
     else perform(match, seat, 'skip');
     return;
   }
+  if (match.sideshow && match.sideshow.target === seat) {
+    const asker = match.players[match.sideshow.asker];
+    const ahead = muflisBetter(match, player.hand, asker.hand) > 0;
+    perform(match, seat, ahead || Math.random() < 0.3 ? 'accept' : 'deny');
+    return;
+  }
   const live = activePlayers(match).length;
   if (!player.seen) {
     const roll = Math.random();
-    if (roll < 0.62) {
+    if (roll < 0.74) {
       perform(match, seat, 'see');
       return;
     }
-    if (roll < 0.74) {
+    if (roll < 0.84) {
       perform(match, seat, 'pack');
       return;
     }
@@ -511,8 +580,13 @@ function botPlay(match, seat) {
     perform(match, seat, 'pack');
     return;
   }
-  if (live === 2 && Math.random() < 0.45) {
+  const prev = previousLive(match, seat);
+  if (live === 2 && Math.random() < 0.5) {
     perform(match, seat, 'show');
+    return;
+  }
+  if (live > 2 && prev?.seen && Math.random() < 0.3) {
+    perform(match, seat, 'sideshow');
     return;
   }
   perform(match, seat, 'chaal');
@@ -525,6 +599,7 @@ export function createMatch({ id, variant, boot, players, youName, youAvatar, op
   if (!PLAYER_OPTIONS.includes(count)) throw new Error('Choose 2 to 6 players');
   const stake = round2(boot);
   if (!BOOT_OPTIONS.includes(stake)) throw new Error('Choose a boot');
+  const playBoot = stake > 0 ? stake : 10;
   const deck = makeDeck();
   const seats = [];
   for (let seat = 0; seat < count; seat += 1) {
@@ -548,9 +623,11 @@ export function createMatch({ id, variant, boot, players, youName, youAvatar, op
     shop: info.shop,
     dealCount: info.cards,
     boot: stake,
-    pot: round2(stake * count),
-    potLimit: stake > 0 ? round2(stake * 48) : 0,
-    chaal: stake > 0 ? round2(stake * 2) : 0,
+    playBoot,
+    pot: round2(playBoot * count),
+    potLimit: round2(playBoot * 48),
+    chaal: round2(playBoot * 2),
+    sideshow: null,
     dealer: crypto.randomInt(count),
     players: seats,
     deck,
@@ -593,6 +670,10 @@ export function stepBot(match) {
 
 export function timeoutSeat(match) {
   if (match.turn !== 0) throw new Error('Not your turn');
+  if (match.sideshow && match.sideshow.target === 0) {
+    perform(match, 0, 'deny');
+    return;
+  }
   if (match.phase === 'shop' && match.shop === 'easy') {
     perform(match, 0, 'discard', bestDiscard(match.players[0].hand).id);
     return;
@@ -642,6 +723,14 @@ function promptFor(match, you) {
     if (match.result?.youWon) return 'You won the pot';
     return 'Hand over';
   }
+  if (match.sideshow && match.yourTurn && match.sideshow.target === 0) {
+    const asker = match.players[match.sideshow.asker];
+    return `${asker?.name || 'Player'} asked for a side show`;
+  }
+  if (match.sideshow) {
+    const target = match.players[match.sideshow.target];
+    return `${target?.seat === 0 ? 'You are' : `${target?.name || 'Player'} is`} answering the side show`;
+  }
   if (!match.yourTurn) {
     const actor = match.players[match.turn];
     return actor ? `${actor.name} is playing` : 'Wait';
@@ -649,7 +738,8 @@ function promptFor(match, you) {
   if (match.phase === 'shop' && match.shop === 'easy') return 'Throw 1 card to keep the lowest total';
   if (match.phase === 'shop') return match.boot > 0 ? `Swap one card (₹${match.boot}) or skip` : 'Swap one card or skip';
   if (!you?.seen) return 'Play blind, see your cards, or pack';
-  return 'Chaal, show, or pack';
+  if (activePlayers(match).length === 2) return 'Chaal, show, or pack';
+  return 'Chaal, side show, or pack';
 }
 
 export function publicState(match) {
@@ -657,6 +747,10 @@ export function publicState(match) {
   const showdown = match.phase === 'finished' && match.result?.reason === 'show';
   const yourCardsOpen = Boolean(you?.seen) || match.phase === 'shop' || match.phase === 'finished';
   const live = activePlayers(match).length;
+  const yourTurn = match.turn === 0 && match.phase !== 'finished' && match.phase !== 'shuffle';
+  const answering = Boolean(match.sideshow && yourTurn && match.sideshow.target === 0);
+  const acting = yourTurn && !answering && !you?.packed;
+  const prev = acting ? previousLive(match, 0) : null;
   return {
     id: match.id,
     variant: match.variant,
@@ -665,21 +759,26 @@ export function publicState(match) {
     phase: match.phase,
     boot: match.boot,
     pot: match.pot,
-    chaal: match.boot > 0 ? match.chaal : 0,
-    blind: match.boot > 0 ? round2(match.chaal / 2) : 0,
+    chaal: match.chaal,
+    blind: round2((match.chaal || 0) / 2),
     potLimit: match.potLimit,
-    yourTurn: match.turn === 0 && match.phase !== 'finished' && match.phase !== 'shuffle',
+    yourTurn,
     turn: match.turn,
     turnLeftMs: match.turn === 0 && match.turnDeadline ? Math.max(0, match.turnDeadline - Date.now()) : null,
     seen: Boolean(you?.seen),
-    canSee: match.phase === 'bet' && match.turn === 0 && !you?.seen && !you?.packed,
-    canBlind: match.phase === 'bet' && match.turn === 0 && !you?.seen && !you?.packed,
-    canChaal: match.phase === 'bet' && match.turn === 0 && Boolean(you?.seen) && !you?.packed,
-    canPack: (match.phase === 'bet') && match.turn === 0 && !you?.packed,
-    canShow: match.phase === 'bet' && match.turn === 0 && live === 2 && !you?.packed,
+    canSee: acting && match.phase === 'bet' && !you?.seen,
+    canBlind: acting && match.phase === 'bet' && !you?.seen,
+    canChaal: acting && match.phase === 'bet' && Boolean(you?.seen),
+    canPack: match.phase === 'bet' && yourTurn && !you?.packed && !answering,
+    canShow: acting && match.phase === 'bet' && Boolean(you?.seen) && live === 2,
+    canSideshow: acting && match.phase === 'bet' && Boolean(you?.seen) && live > 2 && Boolean(prev?.seen),
+    canAccept: answering,
+    canDeny: answering,
     canDiscard: match.phase === 'shop' && match.shop === 'easy' && match.turn === 0,
     canShop: match.phase === 'shop' && match.shop === 'normal' && match.turn === 0,
     canSkip: match.phase === 'shop' && match.shop === 'normal' && match.turn === 0,
+    yourLabel: yourCardsOpen && you?.hand?.length ? handLabel(match.variant, you.hand) : '',
+    lowWins: lowerWins(match.variant),
     prompt: promptFor({ ...match, yourTurn: match.turn === 0 && match.phase !== 'finished' && match.phase !== 'shuffle' }, you),
     log: match.log.slice(-8),
     result: match.result,
@@ -694,6 +793,7 @@ export function publicState(match) {
         name: player.name,
         avatarUrl: player.avatarUrl,
         isYou: player.seat === 0,
+        isDealer: match.dealer === player.seat,
         seen: player.seen,
         packed: player.packed,
         isTurn: match.turn === player.seat,

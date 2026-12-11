@@ -3,6 +3,17 @@ import { motion } from 'framer-motion';
 
 const LOBBIES = [
   {
+    id: 'poker',
+    title: 'Hold\'em',
+    sub: 'Texas · blinds',
+    fee: 'BLIND',
+    prize: 'Win the pot',
+    gradient: 'rush-lobby-gold',
+    icon: 'poker',
+    path: '/poker',
+    fresh: true,
+  },
+  {
     id: 'rummy',
     title: 'Rummy',
     sub: '13 cards · points',
@@ -78,7 +89,38 @@ const LOBBIES = [
 
 function GameIcon({ name }) {
   if (name === 'ludo') {
-    return <img src="/ludo-champion.png" alt="" />;
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <g className="rush-ludo-orbit">
+          <g>
+            <circle cx="32" cy="11" r="6.2" fill="#e53935" />
+            <circle cx="32" cy="11" r="2.4" fill="#fff" />
+          </g>
+          <g>
+            <circle cx="53" cy="32" r="6.2" fill="#43a047" />
+            <circle cx="53" cy="32" r="2.4" fill="#fff" />
+          </g>
+          <g>
+            <circle cx="32" cy="53" r="6.2" fill="#1e88e5" />
+            <circle cx="32" cy="53" r="2.4" fill="#fff" />
+          </g>
+          <g>
+            <circle cx="11" cy="32" r="6.2" fill="#f9a825" />
+            <circle cx="11" cy="32" r="2.4" fill="#fff" />
+          </g>
+        </g>
+        <g transform="translate(32 32)">
+          <g className="rush-ludo-dice">
+            <rect x="-10" y="-10" width="20" height="20" rx="3.4" fill="#fff" stroke="#c62828" strokeWidth="1.4" />
+            <circle cx="-4.2" cy="-4.2" r="1.7" fill="#c62828" />
+            <circle cx="4.2" cy="-4.2" r="1.7" fill="#c62828" />
+            <circle cx="0" cy="0" r="1.7" fill="#c62828" />
+            <circle cx="-4.2" cy="4.2" r="1.7" fill="#c62828" />
+            <circle cx="4.2" cy="4.2" r="1.7" fill="#c62828" />
+          </g>
+        </g>
+      </svg>
+    );
   }
   if (name === 'flip') {
     return (
@@ -96,15 +138,19 @@ function GameIcon({ name }) {
           </linearGradient>
         </defs>
         <g transform="rotate(-14 22 34)">
-          <circle cx="22" cy="34" r="15" fill="url(#coin-silver)" />
-          <circle cx="22" cy="34" r="11.4" fill="none" stroke="#fff" strokeWidth="1.3" />
-          <text x="22" y="39.2" textAnchor="middle" fontFamily="Poppins, sans-serif" fontSize="15" fontWeight="800" fill="#37474f">T</text>
+          <g className="rush-flip-coin rush-flip-coin--tail">
+            <circle cx="22" cy="34" r="15" fill="url(#coin-silver)" />
+            <circle cx="22" cy="34" r="11.4" fill="none" stroke="#fff" strokeWidth="1.3" />
+            <text x="22" y="39.2" textAnchor="middle" fontFamily="Poppins, sans-serif" fontSize="15" fontWeight="800" fill="#37474f">T</text>
+          </g>
         </g>
         <g transform="rotate(10 42 28)">
-          <circle cx="42" cy="28" r="16" fill="url(#coin-gold)" />
-          <circle cx="42" cy="28" r="12.2" fill="none" stroke="#fff8e1" strokeWidth="1.4" />
-          <text x="42" y="33.4" textAnchor="middle" fontFamily="Poppins, sans-serif" fontSize="16" fontWeight="800" fill="#e65100">H</text>
-          <ellipse cx="35.5" cy="21.5" rx="4.5" ry="2" fill="rgba(255,255,255,0.6)" />
+          <g className="rush-flip-coin">
+            <circle cx="42" cy="28" r="16" fill="url(#coin-gold)" />
+            <circle cx="42" cy="28" r="12.2" fill="none" stroke="#fff8e1" strokeWidth="1.4" />
+            <text x="42" y="33.4" textAnchor="middle" fontFamily="Poppins, sans-serif" fontSize="16" fontWeight="800" fill="#e65100">H</text>
+            <ellipse cx="35.5" cy="21.5" rx="4.5" ry="2" fill="rgba(255,255,255,0.6)" />
+          </g>
         </g>
       </svg>
     );
@@ -112,17 +158,37 @@ function GameIcon({ name }) {
   if (name === 'color') {
     return (
       <svg viewBox="0 0 64 64" aria-hidden>
-        <circle cx="32" cy="16" r="13" fill="#ff1744" />
-        <ellipse cx="27" cy="12" rx="4" ry="2" fill="rgba(255,255,255,0.6)" />
-        <circle cx="16" cy="46" r="13" fill="#00e676" />
-        <ellipse cx="11" cy="42" rx="4" ry="2" fill="rgba(255,255,255,0.55)" />
-        <circle cx="48" cy="46" r="13" fill="#7c4dff" />
-        <ellipse cx="43" cy="42" rx="4" ry="2" fill="rgba(255,255,255,0.55)" />
+        <g className="rush-color-ball">
+          <circle cx="20" cy="20" r="9" fill="#e53935" />
+          <circle cx="16.5" cy="16.5" r="2.4" fill="rgba(255,255,255,0.7)" />
+        </g>
+        <g className="rush-color-ball rush-color-ball--2">
+          <circle cx="44" cy="20" r="9" fill="#43a047" />
+          <circle cx="40.5" cy="16.5" r="2.4" fill="rgba(255,255,255,0.7)" />
+        </g>
+        <g className="rush-color-ball rush-color-ball--3">
+          <circle cx="20" cy="44" r="9" fill="#1e88e5" />
+          <circle cx="16.5" cy="40.5" r="2.4" fill="rgba(255,255,255,0.7)" />
+        </g>
+        <g className="rush-color-ball rush-color-ball--4">
+          <circle cx="44" cy="44" r="9" fill="#f9a825" />
+          <circle cx="40.5" cy="40.5" r="2.4" fill="rgba(255,255,255,0.7)" />
+        </g>
       </svg>
     );
   }
   if (name === 'aviator') {
-    return <img src="/aviator-badge.png" alt="" />;
+    return <img className="rush-aviator-plane" src="/aviator-plane.png" alt="" />;
+  }
+  if (name === 'poker') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <rect x="8" y="16" width="22" height="32" rx="3" fill="#fff" stroke="#f0c14b" strokeWidth="1.2" transform="rotate(-12 19 32)" />
+        <text x="12" y="30" fontFamily="Poppins, sans-serif" fontSize="11" fontWeight="800" fill="#c62828">A</text>
+        <rect x="34" y="16" width="22" height="32" rx="3" fill="#fff" stroke="#f0c14b" strokeWidth="1.2" transform="rotate(10 45 32)" />
+        <text x="40" y="30" fontFamily="Poppins, sans-serif" fontSize="11" fontWeight="800" fill="#1a1a1a">K</text>
+      </svg>
+    );
   }
   if (name === 'muflis') {
     return (

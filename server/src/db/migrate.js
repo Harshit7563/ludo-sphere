@@ -317,6 +317,22 @@ CREATE TABLE IF NOT EXISTS muflis_matches (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_muflis_one_active
   ON muflis_matches(user_id) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS idx_muflis_user ON muflis_matches(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS poker_matches (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id),
+  status VARCHAR(20) NOT NULL CHECK (status IN ('active', 'finished')),
+  bet_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
+  payout DECIMAL(12, 2) DEFAULT 0,
+  won BOOLEAN,
+  state JSONB NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_poker_one_active
+  ON poker_matches(user_id) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_poker_user ON poker_matches(user_id, created_at DESC);
 `;
 
 async function migrate() {

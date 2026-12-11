@@ -60,7 +60,7 @@ export default function HeadTail() {
   const [flipKey, setFlipKey] = useState(0);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
-  const [secondsLeft, setSecondsLeft] = useState(15);
+  const [secondsLeft, setSecondsLeft] = useState(21);
   const [showMoneyRain, setShowMoneyRain] = useState(false);
   const [moneyRainKey, setMoneyRainKey] = useState(0);
   const [needChoiceHint, setNeedChoiceHint] = useState(false);
@@ -73,13 +73,13 @@ export default function HeadTail() {
   const phaseRef = useRef(phase);
   const serverRoundIdRef = useRef(0);
   const autoPlayedRoundRef = useRef(null);
-  const prevTickRef = useRef({ secondsLeft: 15, roundId: 0 });
+  const prevTickRef = useRef({ secondsLeft: 21, roundId: 0 });
 
   choiceRef.current = choice;
   betAmountRef.current = betAmount;
   phaseRef.current = phase;
 
-  const betSeconds = 15;
+  const betSeconds = config?.betSeconds ?? 21;
   const betCloseSeconds = config?.betCloseSeconds ?? config?.betLockSeconds ?? 5;
   const winMultiplier = config?.winMultiplier ?? 2;
   const commission = config?.commissionRate ?? 5;
