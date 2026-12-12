@@ -360,7 +360,7 @@ export default function HeadTail() {
   }, [connected, timerActive, betSeconds, handleRoundEnd]);
 
   return (
-    <SubPageShell title="Head & Tail" className="page-head-tail" end={<GameSoundToggle />}>
+    <SubPageShell d1 title="Head & Tail" className="page-head-tail" end={<GameSoundToggle />}>
       {showMoneyRain && result?.won && (
         <MoneyRain
           key={moneyRainKey}

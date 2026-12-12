@@ -615,6 +615,7 @@ export default function Rummy() {
 
   return (
     <SubPageShell
+      d1
       title="Rummy"
       className="page-rummy"
       onBack={() => (inGame ? setLeaveAsk(true) : navigate(-1))}

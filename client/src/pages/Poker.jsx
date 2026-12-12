@@ -536,7 +536,7 @@ export default function Poker() {
   );
 
   return (
-    <SubPageShell title="Hold'em" className="page-poker" onBack={() => (inGame ? setLeaveAsk(true) : navigate(-1))} end={<GameSoundToggle />}>
+    <SubPageShell d1 title="Hold'em" className="page-poker" onBack={() => (inGame ? setLeaveAsk(true) : navigate(-1))} end={<GameSoundToggle />}>
       {table}
       <div className="pk-shell" onPointerDown={() => soundEngine.unlock()}>
         {error && !match && <p className="pk-error">{error}</p>}

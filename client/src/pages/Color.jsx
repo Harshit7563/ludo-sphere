@@ -65,7 +65,7 @@ class ColorBoundary extends Component {
   render() {
     if (this.state.error) {
       return (
-        <SubPageShell title="Color" className="page-color">
+        <SubPageShell d1 title="Color" className="page-color">
           <div className="cg-shell">
             <p className="cg-error">Color hit a problem. {this.state.error.message}</p>
             <button type="button" className="cg-rules-btn" onClick={() => this.setState({ error: null })}>
@@ -228,7 +228,7 @@ function ColorScreen() {
   const timerPct = Math.max(0, Math.min(100, (seconds / 60) * 100));
 
   return (
-    <SubPageShell title="Color" className="page-color" end={<GameSoundToggle />}>
+    <SubPageShell d1 title="Color" className="page-color" end={<GameSoundToggle />}>
       <div className="cg-shell" onPointerDown={() => soundEngine.unlock()}>
         <section className={`cg-hero${locked ? ' is-urgent' : ''}`}>
           <div className="cg-hero-bar">

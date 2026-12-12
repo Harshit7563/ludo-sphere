@@ -545,6 +545,7 @@ export default function Muflis() {
 
   return (
     <SubPageShell
+      d1
       title="Mufliss"
       className="page-muflis"
       onBack={() => {

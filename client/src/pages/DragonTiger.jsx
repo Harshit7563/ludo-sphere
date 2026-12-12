@@ -187,7 +187,7 @@ export default function DragonTiger() {
     : (betsOpen ? 'Place Your Bet' : 'Revealing');
 
   return (
-    <SubPageShell title="Dragon Tiger" className="page-dt" end={<GameSoundToggle />}>
+    <SubPageShell d1 title="Dragon Tiger" className="page-dt" end={<GameSoundToggle />}>
       <section className="dt-board">
         <div className="dt-sky">
           <img className="dt-mascot is-dragon" src="/dt-dragon.png" alt="" />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SpinePlayer } from '@esotericsoftware/spine-player';
 import '@esotericsoftware/spine-player/dist/spine-player.css';
 import { useAuth } from '../context/AuthContext';
@@ -247,7 +247,12 @@ function HeaderWheel() {
 export default function D1() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('home');
+  const [params, setParams] = useSearchParams();
+  const [tab, setTab] = useState(params.get('tab') === 'mine' ? 'mine' : 'home');
+  const openTab = (id) => {
+    setTab(id);
+    setParams(id === 'mine' ? { tab: 'mine' } : {}, { replace: true });
+  };
   const [earnTab, setEarnTab] = useState('invite');
   const [rebate, setRebate] = useState(0);
   const [zone, setZone] = useState('hot');
@@ -364,7 +369,7 @@ export default function D1() {
               <img src="/d1-deposit.png" alt="" />
               <small>Deposit</small>
             </button>
-            <button type="button" onClick={() => navigate('/wallet')}>
+            <button type="button" onClick={() => navigate('/wallet?mode=withdraw')}>
               <img src="/d1-withdraw.png" alt="" />
               <small>Withdraw</small>
             </button>
@@ -575,7 +580,7 @@ export default function D1() {
           <div className="d1-mine-bar"><h1>Profile</h1></div>
           <div className="d1-mine-body">
             <div className="d1-mine-user">
-              <button type="button" className="d1-mine-ava" onClick={() => navigate('/profile')}>
+              <button type="button" className="d1-mine-ava" onClick={() => navigate('/my-info')}>
                 <img src={getAvatarSrc(user)} alt="" />
                 <img className="d1-mine-pencil" src="/a1-prof-pencil.png" alt="" />
               </button>
@@ -590,7 +595,7 @@ export default function D1() {
                 <img src="/a1-prof-deposit.png" alt="" />
                 Deposit
               </button>
-              <button type="button" className="d1-mine-cash" onClick={() => navigate('/wallet')}>
+              <button type="button" className="d1-mine-cash" onClick={() => navigate('/wallet?mode=withdraw')}>
                 <img src="/a1-prof-withdraw.png" alt="" />
                 Withdraw
               </button>
@@ -603,11 +608,11 @@ export default function D1() {
             </button>
             <div className="d1-mine-list">
               {[
-                ['My Info', '/a1-prof-info.png', () => navigate('/profile')],
-                ['Balance details', '/a1-prof-balance.png', () => navigate('/transactions')],
-                ['Gift', '/a1-prof-gift.png', () => ping('Gift is not open here')],
-                ['About us', '/a1-prof-about.png', () => ping('About us is not open here')],
-                ['Download APP', '/a1-prof-download.png', () => ping('Download is not open here')],
+                ['My Info', '/a1-prof-info.png', () => navigate('/my-info')],
+                ['Balance details', '/a1-prof-balance.png', () => navigate('/balance-details')],
+                ['Gift', '/a1-prof-gift.png', () => navigate('/gift')],
+                ['About us', '/a1-prof-about.png', () => navigate('/about')],
+                ['Download APP', '/a1-prof-download.png', () => navigate('/download')],
                 ['Updated version', '/a1-prof-version.png', () => ping('You are on the latest version'), '1.7.110'],
               ].map(([label, icon, onClick, extra]) => (
                 <button key={label} type="button" onClick={onClick}>
@@ -702,12 +707,12 @@ export default function D1() {
           ['earn', 'EARN', '63.1%', '/d1-nav-earn.png', '/d1-nav-earn-on.png'],
           ['mine', 'MINE', '77.77%', '/d1-nav-mine.png', '/d1-nav-mine-on.png'],
         ].map(([id, label, left, icon, iconOn]) => (
-          <button key={id} type="button" className={tab === id ? 'is-on' : ''} style={{ left }} onClick={() => setTab(id)}>
+          <button key={id} type="button" className={tab === id ? 'is-on' : ''} style={{ left }} onClick={() => openTab(id)}>
             <img src={tab === id ? iconOn : icon} alt="" />
             {label}
           </button>
         ))}
-        <button type="button" className="d1-nav-center" onClick={() => setTab('promo')} aria-label="Get ₹500">
+        <button type="button" className="d1-nav-center" onClick={() => openTab('promo')} aria-label="Get ₹500">
           <img src="/d1-nav-wheel.png" alt="" />
         </button>
       </nav>

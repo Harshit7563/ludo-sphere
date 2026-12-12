@@ -15,6 +15,7 @@ import Tournaments from './pages/Tournaments';
 import Friends from './pages/Friends';
 import Leaderboard from './pages/Leaderboard';
 import Profile from './pages/Profile';
+import { MyInfo, BalanceDetails, CustomerService, GiftPage, DownloadPage } from './pages/MinePages';
 import D1 from './pages/D1';
 import Rewards from './pages/Rewards';
 import Referral from './pages/Referral';
@@ -75,6 +76,11 @@ function AppRoutes() {
           <Route path="/friends" element={<Friends />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/my-info" element={<MyInfo />} />
+          <Route path="/balance-details" element={<BalanceDetails />} />
+          <Route path="/about" element={<CustomerService />} />
+          <Route path="/gift" element={<GiftPage />} />
+          <Route path="/download" element={<DownloadPage />} />
           <Route path="/d1" element={<D1 />} />
           <Route path="/rewards" element={<Rewards />} />
           <Route path="/referral" element={<Referral />} />

@@ -8,7 +8,6 @@ import RealLudoBoard from '../components/RealLudoBoard';
 import Dice3D from '../components/Dice3D';
 import GameMatchTimer, { MATCH_DURATION_SEC } from '../components/GameMatchTimer';
 import ExpressionPanel from '../components/ExpressionPanel';
-import LudoSphereLogo from '../components/LudoSphereLogo';
 import GamePlayerProfiles from '../components/GamePlayerProfiles';
 import GameExitButton from '../components/GameExitButton';
 import GameExitModal from '../components/GameExitModal';
@@ -217,7 +216,7 @@ export default function GameBoard() {
 
   if (!gameState) {
     return (
-      <div className={`page-game page-game-wait ${showPathNumbers ? 'page-game-wait--path-debug' : ''}`}>
+      <div className={`page-game page-game-wait is-d1 ${showPathNumbers ? 'page-game-wait--path-debug' : ''}`}>
         <div className="game-hud-controls">
           <GameExitButton onClick={requestExit} />
           <GameSoundToggle />
@@ -311,7 +310,7 @@ export default function GameBoard() {
   }
 
   return (
-    <div className="page-game page-game-live">
+    <div className="page-game page-game-live is-d1">
       <GameExitModal open={showExitModal} onCancel={cancelExit} onConfirm={confirmExit} />
       <header className="game-hud game-hud-minimal">
         <div className="game-hud-controls">
@@ -319,7 +318,7 @@ export default function GameBoard() {
           <GameSoundToggle />
         </div>
         <div className="game-header-brand">
-          <LudoSphereLogo size="sm" animated layout="row" className="game-header-logo" />
+          <h1 className="d1-ludo-title">Ludo</h1>
         </div>
         <span className="game-hud-spacer" aria-hidden />
       </header>

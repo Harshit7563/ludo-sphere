@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
-import RushHeader from '../components/RushHeader';
 import ModeIcon from '../components/ModeIcons';
 import MatchmakingOpponentArena from '../components/MatchmakingOpponentArena';
 import { winnerPrizeFromEntry, formatRupee, grossPrizePool } from '../utils/matchPrize';
@@ -172,20 +171,15 @@ export default function Matchmaking() {
   );
 
   return (
-    <div className="page page-rush page-matchmaking">
-      <div className="rush-bg-effects">
-        <span className="rush-orb rush-orb-1" />
-        <span className="rush-orb rush-orb-2" />
-      </div>
-
-      <RushHeader />
-
-      <div className="mm-topbar">
-        <button type="button" className="mm-back" onClick={goBack} aria-label="Go back">
-          ←
+    <div className="page page-matchmaking is-d1">
+      <header className="d1-gamebar">
+        <button type="button" className="d1-game-back" onClick={goBack} aria-label="Back">
+          <img src="/a1-mail-back.png" alt="" />
         </button>
-        <h1>{is1v1Flow ? '1v1 Battle' : 'Find Match'}</h1>
-      </div>
+        <h1>{is1v1Flow ? '1v1 Battle' : 'Ludo'}</h1>
+        <span />
+      </header>
+      <div className="d1-gamebody">
 
       <AnimatePresence mode="wait">
         {!searching ? (
@@ -335,6 +329,7 @@ export default function Matchmaking() {
           </motion.div>
         )}
       </AnimatePresence>
+      </div>
     </div>
   );
 }
