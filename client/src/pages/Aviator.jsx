@@ -5,6 +5,8 @@ import { useSocket } from '../context/SocketContext';
 import { api } from '../utils/api';
 import { soundEngine } from '../audio/soundEngine';
 import { getAvatarSrc } from '../data/kungFuPandaAvatars';
+import AviatorMenu from '../components/AviatorMenu';
+import AvatarPickerModal from '../components/AvatarPickerModal';
 
 const GROWTH = 0.00006;
 
@@ -165,9 +167,40 @@ function Avatar({ user, className = '' }) {
   return <img className={className} src={getAvatarSrc({ avatar_url: user?.avatarUrl })} alt="" />;
 }
 
+function SpribeMark() {
+  return (
+    <svg viewBox="0 0 36 36" aria-hidden>
+      <g fill="currentColor">
+        <circle cx="28.84" cy="10.12" r="1.94" />
+        <circle cx="30.62" cy="13.50" r="1.89" />
+        <circle cx="31.38" cy="17.24" r="1.80" />
+        <circle cx="31.05" cy="21.04" r="1.69" />
+        <circle cx="29.67" cy="24.59" r="1.56" />
+        <circle cx="27.34" cy="27.61" r="1.43" />
+        <circle cx="24.25" cy="29.85" r="1.30" />
+        <circle cx="20.66" cy="31.13" r="1.20" />
+        <circle cx="16.85" cy="31.35" r="1.12" />
+        <circle cx="13.14" cy="30.49" r="1.07" />
+        <circle cx="9.82" cy="28.61" r="1.05" />
+        <circle cx="7.16" cy="25.88" r="1.05" />
+        <circle cx="5.38" cy="22.50" r="1.08" />
+        <circle cx="4.62" cy="18.76" r="1.15" />
+        <circle cx="4.95" cy="14.96" r="1.24" />
+        <circle cx="6.33" cy="11.41" r="1.35" />
+        <circle cx="8.66" cy="8.39" r="1.48" />
+        <circle cx="11.75" cy="6.15" r="1.62" />
+        <circle cx="15.34" cy="4.87" r="1.74" />
+        <circle cx="19.15" cy="4.65" r="1.84" />
+        <circle cx="22.86" cy="5.51" r="1.92" />
+        <circle cx="26.18" cy="7.39" r="1.95" />
+      </g>
+    </svg>
+  );
+}
+
 export default function Aviator() {
   const navigate = useNavigate();
-  const { refreshUser } = useAuth();
+  const { user, setUser, refreshUser } = useAuth();
   const { socket, connected } = useSocket();
   const [game, setGame] = useState(null);
   const [live, setLive] = useState(1);
@@ -183,6 +216,12 @@ export default function Aviator() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [exitAsk, setExitAsk] = useState(false);
   const [soundOn, setSoundOn] = useState(() => soundEngine.isEnabled());
+  const [musicOn, setMusicOn] = useState(() => localStorage.getItem('ludo_aviator_music') === '1');
+  const [animOn, setAnimOn] = useState(() => localStorage.getItem('ludo_aviator_anim') !== '0');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const [brand, setBrand] = useState(true);
+  const [brandOut, setBrandOut] = useState(false);
   const allowLeave = useRef(false);
   const panelsRef = useRef(panels);
   const roundRef = useRef(null);
@@ -191,6 +230,15 @@ export default function Aviator() {
   const histRef = useRef(null);
   const raysRef = useRef(null);
   panelsRef.current = panels;
+
+  useEffect(() => {
+    const fade = window.setTimeout(() => setBrandOut(true), 2600);
+    const gone = window.setTimeout(() => setBrand(false), 3100);
+    return () => {
+      window.clearTimeout(fade);
+      window.clearTimeout(gone);
+    };
+  }, []);
 
   useEffect(() => {
     const narrow = window.matchMedia('(max-width: 768px)');
@@ -211,6 +259,34 @@ export default function Aviator() {
     setSoundOn(next);
     if (!next) soundEngine.stopAviatorFlight();
     else if (roundRef.current?.phase === 'flying') soundEngine.startAviatorFlight();
+  };
+
+  const toggleMusic = () => {
+    setMusicOn((on) => {
+      localStorage.setItem('ludo_aviator_music', on ? '0' : '1');
+      return !on;
+    });
+  };
+
+  const toggleAnim = () => {
+    setAnimOn((on) => {
+      localStorage.setItem('ludo_aviator_anim', on ? '0' : '1');
+      return !on;
+    });
+  };
+
+  const saveAvatar = async (avatarUrl) => {
+    setSavingAvatar(true);
+    try {
+      const updated = await api('/auth/profile', { method: 'PUT', body: JSON.stringify({ avatarUrl }) });
+      setUser((prev) => (prev ? { ...prev, ...updated, avatar_url: updated.avatar_url } : prev));
+      await refreshUser();
+      setPickerOpen(false);
+    } catch (err) {
+      setError(err.message || 'Could not update avatar');
+    } finally {
+      setSavingAvatar(false);
+    }
   };
 
   const leaveGame = () => {
@@ -466,9 +542,9 @@ export default function Aviator() {
   const rows = tab === 'previous' ? game?.previousBets || [] : tab === 'top' ? game?.top || [] : game?.roundBets || [];
 
   return (
-    <div className="av-page" onPointerDown={() => soundEngine.unlock()}>
+    <div className={`av-page${animOn ? '' : ' is-still'}`} onPointerDown={() => soundEngine.unlock()}>
       <header className="av-head">
-        <span className="av-logo">Aviator</span>
+        <img className="av-logo" src="/aviator-wordmark.png" alt="Aviator" />
         <button type="button" className="av-balance" onClick={() => navigate('/wallet')}>
           {money(game?.balance)} <small>INR</small>
         </button>
@@ -486,19 +562,33 @@ export default function Aviator() {
         </button>
       </header>
       {menuOpen && (
-        <div className="av-sheet" role="menu">
-          <button type="button" className="av-sheet-btn" onClick={toggleAviatorSound}>
-            {soundOn ? 'Sound On' : 'Sound Off'}
-          </button>
-          <button
-            type="button"
-            className="av-sheet-btn av-sheet-exit"
-            onClick={() => setExitAsk(true)}
-          >
-            Exit Game
-          </button>
-        </div>
+        <AviatorMenu
+          user={user}
+          game={game}
+          soundOn={soundOn}
+          musicOn={musicOn}
+          animOn={animOn}
+          onToggleSound={toggleAviatorSound}
+          onToggleMusic={toggleMusic}
+          onToggleAnim={toggleAnim}
+          onChangeAvatar={() => {
+            setMenuOpen(false);
+            setPickerOpen(true);
+          }}
+          onHome={() => {
+            setMenuOpen(false);
+            setExitAsk(true);
+          }}
+          onClose={() => setMenuOpen(false)}
+        />
       )}
+      <AvatarPickerModal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        currentAvatarUrl={user?.avatar_url || user?.avatarUrl}
+        onSelect={saveAvatar}
+        saving={savingAvatar}
+      />
       {exitAsk && (
         <div className="av-exit" role="dialog" aria-modal="true" aria-label="Confirm Exit?">
           <div className="av-exit-card">
@@ -511,6 +601,25 @@ export default function Aviator() {
         </div>
       )}
 
+      <div className="av-main">
+      {brand && (
+        <div className={`av-brand${brandOut ? ' is-out' : ''}`} role="status" aria-label="Powered by SPRIBE">
+          <div className="av-spribe">
+            <span className="av-spribe-by">Powered by</span>
+            <div className="av-spribe-lock">
+              <img className="av-spribe-mark" src="/spribe-mark.png" alt="" />
+              <div className="av-spribe-word">
+                <img src="/spribe-word.png" alt="SPRIBE" />
+                <small>Insightful Entertainment</small>
+              </div>
+            </div>
+            <span className="av-spribe-dots" aria-hidden>
+              <i /><i /><i />
+            </span>
+          </div>
+        </div>
+      )}
+      <div className="av-scroll">
       <div className="av-history" ref={histRef} aria-label="Recent multipliers">
         {history.map((value, index) => (
           <span key={`${value}-${index}`} className={`av-chip ${chipClass(value)}`}>{Number(value).toFixed(2)}x</span>
@@ -683,6 +792,22 @@ export default function Aviator() {
         ))}
       </section>
       </section>
+      </div>
+      </div>
+      <footer className="av-credit">
+        <span className="av-fair">
+          <svg viewBox="0 0 16 16" aria-hidden>
+            <path d="M8 1.4 13.2 3.2v4.4c0 3.2-2.2 5.4-5.2 7-3-1.6-5.2-3.8-5.2-7V3.2L8 1.4z" fill="none" stroke="currentColor" strokeWidth="1.3" />
+            <path d="M5.2 8.1 7.1 10l3.8-3.9" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Provably Fair Game
+        </span>
+        <span className="av-powered">
+          <span>Powered by</span>
+          <SpribeMark />
+          <b>SPRIBE</b>
+        </span>
+      </footer>
     </div>
   );
 }
