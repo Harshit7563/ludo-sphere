@@ -65,6 +65,17 @@ const LOBBIES = [
     path: '/head-tail',
   },
   {
+    id: 'dragon-tiger',
+    title: 'Dragon Tiger',
+    sub: 'Higher card wins',
+    fee: 'LIVE',
+    prize: 'Tie 8 : 1',
+    gradient: 'rush-lobby-crimson',
+    icon: 'dragon',
+    path: '/dragon-tiger',
+    fresh: true,
+  },
+  {
     id: 'ludo',
     title: 'Ludo',
     sub: '2 or 4 players',
@@ -179,6 +190,20 @@ function GameIcon({ name }) {
   }
   if (name === 'aviator') {
     return <img className="rush-aviator-plane" src="/aviator-plane.png" alt="" />;
+  }
+  if (name === 'dragon') {
+    return (
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <g transform="rotate(-14 22 34)">
+          <rect x="8" y="14" width="26" height="36" rx="3.2" fill="#9d1c28" stroke="#ffd56a" strokeWidth="1.3" />
+          <text x="16" y="36" textAnchor="middle" fontFamily="Poppins, sans-serif" fontSize="14" fontWeight="800" fill="#ffd56a">D</text>
+        </g>
+        <g transform="rotate(12 44 32)">
+          <rect x="32" y="12" width="26" height="36" rx="3.2" fill="#f0c14b" stroke="#fff4c2" strokeWidth="1.3" />
+          <text x="45" y="34" textAnchor="middle" fontFamily="Poppins, sans-serif" fontSize="14" fontWeight="800" fill="#6a3b00">T</text>
+        </g>
+      </svg>
+    );
   }
   if (name === 'poker') {
     return (

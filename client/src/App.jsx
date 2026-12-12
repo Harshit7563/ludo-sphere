@@ -7,7 +7,6 @@ import Splash from './components/Splash';
 
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Home from './pages/Home';
 import Wallet from './pages/Wallet';
 import CreateRoom from './pages/CreateRoom';
 import JoinRoom from './pages/JoinRoom';
@@ -16,12 +15,14 @@ import Tournaments from './pages/Tournaments';
 import Friends from './pages/Friends';
 import Leaderboard from './pages/Leaderboard';
 import Profile from './pages/Profile';
+import D1 from './pages/D1';
 import Rewards from './pages/Rewards';
 import Referral from './pages/Referral';
 import GameBoard from './pages/GameBoard';
 import Transactions from './pages/Transactions';
 import Kyc from './pages/Kyc';
 import HeadTail from './pages/HeadTail';
+import DragonTiger from './pages/DragonTiger';
 import CallBreak from './pages/CallBreak';
 import Color from './pages/Color';
 import Aviator from './pages/Aviator';
@@ -56,8 +57,7 @@ function AppRoutes() {
   const { user, loading } = useAuth();
   const [showSplash, setShowSplash] = useState(true);
 
-  if (showSplash) return <Splash onFinish={() => setShowSplash(false)} />;
-  if (loading) return <div className="loader" />;
+  if (showSplash) return <Splash ready={!loading} onFinish={() => setShowSplash(false)} />;
 
   return (
     <Routes>
@@ -66,7 +66,7 @@ function AppRoutes() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>
-          <Route path="/home" element={<Home />} />
+          <Route path="/home" element={<D1 />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/create-room" element={<CreateRoom />} />
           <Route path="/join-room" element={<JoinRoom />} />
@@ -75,11 +75,13 @@ function AppRoutes() {
           <Route path="/friends" element={<Friends />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/d1" element={<D1 />} />
           <Route path="/rewards" element={<Rewards />} />
           <Route path="/referral" element={<Referral />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/kyc" element={<Kyc />} />
           <Route path="/head-tail" element={<HeadTail />} />
+          <Route path="/dragon-tiger" element={<DragonTiger />} />
           <Route path="/call-break" element={<CallBreak />} />
           <Route path="/color" element={<Color />} />
           <Route path="/aviator" element={<Aviator />} />

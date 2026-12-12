@@ -18,6 +18,7 @@ import {
 } from '../game/indianNames.js';
 import { winnerPrizeAmount } from '../utils/matchPrize.js';
 import { emitRoundStateToSocket } from '../headTail/roundClock.js';
+import { emitDragonTigerStateToSocket } from '../dragonTiger/roundClock.js';
 import { emitColorStateToSocket } from '../color/roundClock.js';
 import { emitAviatorStateToSocket } from '../aviator/roundClock.js';
 
@@ -153,11 +154,16 @@ export function setupSocketHandlers(io) {
 
     socket.emit('socket:ready', { userId, ok: true });
     emitRoundStateToSocket(socket);
+    emitDragonTigerStateToSocket(socket);
     emitColorStateToSocket(socket);
     emitAviatorStateToSocket(socket);
 
     socket.on('headtail:sync', () => {
       emitRoundStateToSocket(socket);
+    });
+
+    socket.on('dt:sync', () => {
+      emitDragonTigerStateToSocket(socket);
     });
 
     socket.on('color:sync', () => {

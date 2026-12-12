@@ -532,6 +532,7 @@ const ADMIN_GAMES = [
   { id: 'muflis', name: 'Mufliss', blurb: 'Teen Patti Mufliss tables', unit: 'matches' },
   { id: 'poker', name: 'Hold\'em', blurb: 'Texas Hold\'em tables', unit: 'matches' },
   { id: 'head-tail', name: 'Head & Tail', blurb: 'Coin flip rounds', unit: 'rounds' },
+  { id: 'dragon-tiger', name: 'Dragon Tiger', blurb: 'Dragon, Tiger, and Tie cards', unit: 'rounds' },
   { id: 'color', name: 'Color', blurb: 'Color, number, and size bets', unit: 'bets' },
 ];
 
@@ -581,6 +582,25 @@ async function gameSummary(id) {
        FROM head_tail_rounds`
     );
     return result.rows[0];
+  }
+  if (id === 'dragon-tiger') {
+    try {
+      const result = await pool.query(
+        `SELECT COUNT(*)::int AS rounds,
+                COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours')::int AS today,
+                0::int AS active,
+                COALESCE(SUM(bet_amount), 0) AS stake,
+                COALESCE(SUM(payout), 0) AS payout,
+                MAX(created_at) AS last_at
+         FROM dragon_tiger_rounds`
+      );
+      return result.rows[0];
+    } catch (err) {
+      if (err.code === '42P01') {
+        return { rounds: 0, today: 0, active: 0, stake: 0, payout: 0, last_at: null };
+      }
+      throw err;
+    }
   }
   if (id === 'color') {
     const result = await pool.query(
@@ -732,6 +752,30 @@ async function gameActivity(id) {
       result: outcome(row.won),
       payout: money(row.payout),
     }));
+  }
+
+  if (id === 'dragon-tiger') {
+    try {
+      const result = await pool.query(
+        `SELECT r.id, r.bet_amount, r.player_choice, r.outcome, r.won, r.payout, r.created_at, u.username
+         FROM dragon_tiger_rounds r
+         JOIN users u ON u.id = r.user_id
+         ORDER BY r.created_at DESC
+         LIMIT 80`
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        at: stamp(row.created_at),
+        player: row.username,
+        action: `${row.player_choice} · ${row.outcome}`,
+        stake: money(row.bet_amount),
+        result: outcome(row.won),
+        payout: money(row.payout),
+      }));
+    } catch (err) {
+      if (err.code === '42P01') return [];
+      throw err;
+    }
   }
 
   if (id === 'color') {

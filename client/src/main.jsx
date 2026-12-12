@@ -7,6 +7,7 @@ import './styles/game.css';
 import './styles/mobile.css';
 import './styles/auth.css';
 import './styles/head-tail.css';
+import './styles/dragon-tiger.css';
 import './styles/call-break.css';
 import './styles/rummy.css';
 import './styles/muflis.css';
@@ -15,6 +16,7 @@ import './styles/color.css';
 import './styles/aviator.css';
 import './styles/casino-home.css';
 import './styles/logo.css';
+import './styles/d1.css';
 
 import { Capacitor } from '@capacitor/core';
 

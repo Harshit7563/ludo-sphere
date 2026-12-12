@@ -333,6 +333,24 @@ CREATE TABLE IF NOT EXISTS poker_matches (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_poker_one_active
   ON poker_matches(user_id) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS idx_poker_user ON poker_matches(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS dragon_tiger_rounds (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES users(id),
+  round_id BIGINT NOT NULL,
+  bet_amount DECIMAL(12, 2) NOT NULL,
+  player_choice VARCHAR(10) NOT NULL CHECK (player_choice IN ('dragon', 'tiger', 'tie')),
+  dragon_card VARCHAR(4) NOT NULL,
+  tiger_card VARCHAR(4) NOT NULL,
+  outcome VARCHAR(10) NOT NULL CHECK (outcome IN ('dragon', 'tiger', 'tie')),
+  won BOOLEAN NOT NULL,
+  payout DECIMAL(12, 2) DEFAULT 0,
+  balance_after DECIMAL(12, 2),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (user_id, round_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_dragon_tiger_user ON dragon_tiger_rounds(user_id, created_at DESC);
 `;
 
 async function migrate() {

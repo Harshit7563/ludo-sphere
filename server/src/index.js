@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 import { socketAuth } from './middleware/auth.js';
 import { setupSocketHandlers, initBotUser } from './socket/handlers.js';
 import { startHeadTailRoundClock } from './headTail/roundClock.js';
+import { startDragonTigerRoundClock } from './dragonTiger/roundClock.js';
 import { startColorRoundClock } from './color/roundClock.js';
 import { startAviatorRoundClock } from './aviator/roundClock.js';
 
@@ -22,6 +23,7 @@ import rewardsRoutes from './routes/rewards.js';
 import kycRoutes from './routes/kyc.js';
 import adminRoutes from './routes/admin.js';
 import headTailRoutes from './routes/headTail.js';
+import dragonTigerRoutes from './routes/dragonTiger.js';
 import colorRoutes from './routes/color.js';
 import aviatorRoutes from './routes/aviator.js';
 import callbreakRoutes from './routes/callbreak.js';
@@ -124,6 +126,7 @@ app.use('/api/rewards', rewardsRoutes);
 app.use('/api/kyc', kycRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/head-tail', headTailRoutes);
+app.use('/api/dragon-tiger', dragonTigerRoutes);
 app.use('/api/color', colorRoutes);
 app.use('/api/aviator', aviatorRoutes);
 app.use('/api/callbreak', callbreakRoutes);
@@ -150,6 +153,7 @@ app.get('*', (req, res) => {
 io.use(socketAuth);
 setupSocketHandlers(io);
 startHeadTailRoundClock(io);
+startDragonTigerRoundClock(io);
 startColorRoundClock(io);
 startAviatorRoundClock(io); // shared crash rounds
 

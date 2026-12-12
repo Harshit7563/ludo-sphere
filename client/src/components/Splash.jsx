@@ -1,68 +1,73 @@
-import { useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import LudoSphereLogo from './LudoSphereLogo';
+import { useEffect, useRef, useState } from 'react';
 
-export default function Splash({ onFinish }) {
+const LINES = [
+  "India's #1 skilled gaming app",
+  'Safe, secure & easy payment methods',
+  '24x7 customer service support',
+  'Fair and responsible play protect',
+  'Best Value and Top Rewards',
+  'Tournament,Salon Room,Multiplayers,Slot',
+];
+
+const BG = 'https://d1.game/jpg/hallBg-DRMveGQa.jpg';
+
+export default function Splash({ ready = true, onFinish }) {
   const finishRef = useRef(onFinish);
+  const readyRef = useRef(ready);
   finishRef.current = onFinish;
+  readyRef.current = ready;
+  const [pct, setPct] = useState(0);
+  const [line, setLine] = useState(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => finishRef.current(), 2200);
-    return () => clearTimeout(timer);
+    let raf = 0;
+    let start = 0;
+    let timer = 0;
+    let finished = false;
+    const step = (now) => {
+      if (!start) start = now;
+      const t = now - start;
+      let value = 0;
+      if (t < 1000) {
+        const eased = t / 1000;
+        value = 70 * (1 - (1 - eased) ** 2);
+      } else if (!readyRef.current) {
+        value = Math.min(96, 70 + (t - 1000) / 80);
+      } else {
+        const eased = Math.min(1, (t - 1000) / 700);
+        value = 70 + 30 * (1 - (1 - eased) ** 2);
+      }
+      setPct(value);
+      if (value >= 100) {
+        if (!finished) {
+          finished = true;
+          timer = window.setTimeout(() => finishRef.current(), 300);
+        }
+        return;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    const slogan = window.setInterval(() => {
+      setLine((index) => (index + 1) % LINES.length);
+    }, 5000);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      window.clearInterval(slogan);
+    };
   }, []);
 
   return (
-    <div className="splash-screen rush-splash">
-      <div className="rush-bg-effects">
-        <span className="rush-orb rush-orb-1" />
-        <span className="rush-orb rush-orb-2" />
+    <div className="d1-load" style={{ backgroundImage: `url(${BG})` }}>
+      <img className="d1-load-service" src="/d1-load-service.png" alt="" />
+      <img className="d1-load-logo" src="/a1-load-logo.png" alt="a1.game" />
+      <div className="d1-load-pct">{Math.floor(Math.min(100, pct))}%</div>
+      <div className="d1-load-track">
+        <img src="/d1-load-track.png" alt="" />
+        <div className="d1-load-fill" style={{ backgroundSize: `${Math.min(100, pct)}% 100%` }} />
       </div>
-
-      <motion.div
-        className="splash-logo-hero-wrap"
-        initial={{ scale: 0.6, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 180, damping: 18, delay: 0.05 }}
-      >
-        <LudoSphereLogo size="lg" animated className="splash-logo-hero" />
-      </motion.div>
-
-      <motion.div
-        className="splash-credit"
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.55 }}
-      >
-        <span className="splash-credit-line" aria-hidden />
-        <span className="splash-credit-label">Crafted by</span>
-        <strong className="splash-credit-brand">Anilax Software</strong>
-        <span className="splash-credit-ltd">Privated Limited</span>
-      </motion.div>
-
-      <motion.div
-        className="splash-loader-wrap"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.85 }}
-        onAnimationComplete={() => setTimeout(onFinish, 1600)}
-      >
-        <div className="splash-loader splash-loader-sphere" aria-label="Loading">
-          <span className="splash-loader-glow" />
-          <span className="splash-loader-ring splash-loader-ring-outer" />
-          <span className="splash-loader-ring splash-loader-ring-inner" />
-          <span className="splash-loader-core">
-            <LudoSphereLogo size="sm" animated showText={false} />
-          </span>
-        </div>
-        <p className="splash-loader-text">
-          Entering Sphere
-          <span className="splash-loader-dots">
-            <span />
-            <span />
-            <span />
-          </span>
-        </p>
-      </motion.div>
+      <p className="d1-load-line">{LINES[line]}</p>
     </div>
   );
 }

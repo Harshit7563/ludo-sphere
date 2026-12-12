@@ -157,6 +157,15 @@ export default function Profile() {
         </div>
       </motion.div>
 
+      <button type="button" className="profile-d1" onClick={() => navigate('/d1')}>
+        <span className="profile-d1-badge">A1</span>
+        <span>
+          <strong>a1.game</strong>
+          <small>Crash, cards, and slots hall</small>
+        </span>
+        <span className="profile-menu-arrow">›</span>
+      </button>
+
       {msg && (
         <motion.div
           className={`profile-toast ${msg.includes('updated') ? 'success' : 'error'}`}
